@@ -1,0 +1,240 @@
+import { z } from "zod";
+
+import { withCache } from "@/lib/cache";
+import { encodeTagForApi, validateTag } from "./tags";
+import type {
+  BattleLogEntry,
+  Clan,
+  ClanBundle,
+  ClanWarLog,
+  ClashCard,
+  Player,
+  PlayerBundle,
+  RankingBundle,
+  RiverRace
+} from "./types";
+import { mockBattlelog, mockCards, mockClan, mockPlayer, mockRiverRace, mockWarLog } from "./mock-data";
+
+const apiBaseUrl = process.env.CLASH_ROYALE_API_BASE_URL || "https://api.clashroyale.com/v1";
+
+const errorSchema = z.object({
+  reason: z.string().optional(),
+  message: z.string().optional(),
+  type: z.string().optional()
+});
+
+const ttl = {
+  player: 60,
+  battlelog: 60,
+  clan: 90,
+  cards: 60 * 60 * 24,
+  rankings: 60 * 15,
+  wars: 60 * 3
+};
+
+export class ClashApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly reason?: string
+  ) {
+    super(message);
+  }
+}
+
+function shouldUseMocks() {
+  return process.env.USE_MOCKS === "true" || !process.env.CLASH_ROYALE_API_TOKEN;
+}
+
+async function apiGet<T>(path: string): Promise<T> {
+  const token = process.env.CLASH_ROYALE_API_TOKEN;
+  if (!token) throw new ClashApiError("Missing CLASH_ROYALE_API_TOKEN", 401, "missingToken");
+
+  let lastError: ClashApiError | null = null;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const res = await fetch(`${apiBaseUrl}${path}`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/json"
+      },
+      cache: "no-store"
+    });
+
+    if (res.ok) return (await res.json()) as T;
+
+    const payload = errorSchema.safeParse(await res.json().catch(() => ({})));
+    const reason = payload.success ? payload.data.reason : undefined;
+    const message = payload.success
+      ? payload.data.message || payload.data.reason || res.statusText
+      : res.statusText;
+
+    lastError = new ClashApiError(message, res.status, reason);
+
+    if (![429, 500, 503].includes(res.status) || attempt === 2) break;
+
+    const retryAfter = Number(res.headers.get("retry-after"));
+    const delayMs = Number.isFinite(retryAfter)
+      ? retryAfter * 1000
+      : Math.pow(2, attempt) * 450 + Math.round(Math.random() * 150);
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+  }
+
+  throw lastError || new ClashApiError("Unknown Clash Royale API error", 500);
+}
+
+async function getCardsLive() {
+  return withCache("cards:all", ttl.cards, async () => {
+    const response = await apiGet<{ items?: ClashCard[] }>("/cards");
+    return response.items || [];
+  });
+}
+
+export async function getPlayerBundle(tagInput: string): Promise<PlayerBundle> {
+  if (!validateTag(tagInput)) {
+    throw new ClashApiError("Invalid player tag format", 400, "badRequest");
+  }
+
+  if (shouldUseMocks()) {
+    return {
+      player: { ...mockPlayer, tag: `#${tagInput.replace(/^#/, "").toUpperCase()}` },
+      battlelog: mockBattlelog,
+      cards: mockCards,
+      meta: {
+        source: "mock",
+        cache: "none",
+        refreshedAt: new Date().toISOString(),
+        limitations: [
+          "Demo mode is active because USE_MOCKS=true or no API token is configured.",
+          "Mock data is for UI development only and must not be presented as live player data."
+        ]
+      }
+    };
+  }
+
+  const encoded = encodeTagForApi(tagInput);
+  const [playerResult, battlelogResult, cardsResult] = await Promise.all([
+    withCache(`player:${encoded}`, ttl.player, () => apiGet<Player>(`/players/${encoded}`)),
+    withCache(`battlelog:${encoded}`, ttl.battlelog, () =>
+      apiGet<BattleLogEntry[]>(`/players/${encoded}/battlelog`)
+    ),
+    getCardsLive()
+  ]);
+
+  return {
+    player: playerResult.data,
+    battlelog: battlelogResult.data,
+    cards: cardsResult.data,
+    meta: {
+      source: "official-api",
+      cache:
+        playerResult.cache === "hit" && battlelogResult.cache === "hit" && cardsResult.cache === "hit"
+          ? "hit"
+          : "miss",
+      refreshedAt: [playerResult.refreshedAt, battlelogResult.refreshedAt, cardsResult.refreshedAt].sort().at(-1)!,
+      limitations: [
+        "Battlelog contains only recent battles returned by the official API.",
+        "Player war history before this app starts tracking cannot be reconstructed completely.",
+        "Derived metrics are calculated from public API fields and labeled in the UI."
+      ]
+    }
+  };
+}
+
+export async function getClanBundle(tagInput: string): Promise<ClanBundle> {
+  if (!validateTag(tagInput)) {
+    throw new ClashApiError("Invalid clan tag format", 400, "badRequest");
+  }
+
+  if (shouldUseMocks()) {
+    return {
+      clan: { ...mockClan, tag: `#${tagInput.replace(/^#/, "").toUpperCase()}` },
+      currentRiverRace: mockRiverRace,
+      riverRaceLog: mockWarLog,
+      warLog: mockWarLog,
+      meta: {
+        source: "mock",
+        cache: "none",
+        refreshedAt: new Date().toISOString(),
+        limitations: [
+          "Demo mode is active because USE_MOCKS=true or no API token is configured.",
+          "Mock river race history is illustrative and not real clan performance."
+        ]
+      }
+    };
+  }
+
+  const encoded = encodeTagForApi(tagInput);
+  const [clanResult, riverResult, riverLogResult, warLogResult] = await Promise.allSettled([
+    withCache(`clan:${encoded}`, ttl.clan, () => apiGet<Clan>(`/clans/${encoded}`)),
+    withCache(`clan:${encoded}:current-river`, ttl.wars, () =>
+      apiGet<RiverRace>(`/clans/${encoded}/currentriverrace`)
+    ),
+    withCache(`clan:${encoded}:river-log`, ttl.wars, () =>
+      apiGet<ClanWarLog>(`/clans/${encoded}/riverracelog`)
+    ),
+    withCache(`clan:${encoded}:war-log`, ttl.wars, () =>
+      apiGet<ClanWarLog>(`/clans/${encoded}/warlog`)
+    )
+  ]);
+
+  if (clanResult.status === "rejected") throw clanResult.reason;
+
+  return {
+    clan: clanResult.value.data,
+    currentRiverRace: riverResult.status === "fulfilled" ? riverResult.value.data : null,
+    riverRaceLog: riverLogResult.status === "fulfilled" ? riverLogResult.value.data : null,
+    warLog: warLogResult.status === "fulfilled" ? warLogResult.value.data : null,
+    meta: {
+      source: "official-api",
+      cache: clanResult.value.cache,
+      refreshedAt: clanResult.value.refreshedAt,
+      limitations: [
+        "War endpoints can omit participants or fame in edge cases returned by the official API.",
+        "Long-term contribution trends require database snapshots after launch."
+      ]
+    }
+  };
+}
+
+export async function getRankingBundle(): Promise<RankingBundle> {
+  if (shouldUseMocks()) {
+    return {
+      players: [mockPlayer],
+      clans: [mockClan],
+      locations: [
+        { id: 57000000, name: "Global" },
+        { id: 32000006, name: "Germany", isCountry: true, countryCode: "DE" }
+      ],
+      meta: {
+        source: "mock",
+        cache: "none",
+        refreshedAt: new Date().toISOString(),
+        limitations: ["Demo rankings are placeholders until an official API token is configured."]
+      }
+    };
+  }
+
+  const [players, clans, locations] = await Promise.all([
+    withCache("rankings:players:global", ttl.rankings, () =>
+      apiGet<{ items?: Player[] }>("/locations/57000000/rankings/players")
+    ),
+    withCache("rankings:clans:global", ttl.rankings, () =>
+      apiGet<{ items?: Clan[] }>("/locations/57000000/rankings/clans")
+    ),
+    withCache("locations:all", ttl.cards, () =>
+      apiGet<{ items?: RankingBundle["locations"] }>("/locations")
+    )
+  ]);
+
+  return {
+    players: players.data.items || [],
+    clans: clans.data.items || [],
+    locations: locations.data.items || [],
+    meta: {
+      source: "official-api",
+      cache: players.cache === "hit" && clans.cache === "hit" && locations.cache === "hit" ? "hit" : "miss",
+      refreshedAt: [players.refreshedAt, clans.refreshedAt, locations.refreshedAt].sort().at(-1)!,
+      limitations: ["Rankings depend on locations exposed by the official API."]
+    }
+  };
+}

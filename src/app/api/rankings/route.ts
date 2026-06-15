@@ -1,0 +1,18 @@
+import { NextResponse } from "next/server";
+
+import { ClashApiError, getRankingBundle } from "@/lib/clash/client";
+
+export async function GET() {
+  try {
+    const bundle = await getRankingBundle();
+    return NextResponse.json(bundle);
+  } catch (error) {
+    if (error instanceof ClashApiError) {
+      return NextResponse.json(
+        { error: error.message, reason: error.reason, status: error.status },
+        { status: error.status }
+      );
+    }
+    return NextResponse.json({ error: "Unexpected rankings API error" }, { status: 500 });
+  }
+}

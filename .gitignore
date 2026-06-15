@@ -1,0 +1,10 @@
+.next
+node_modules
+.env
+.env*.local
+dist
+coverage
+*.tsbuildinfo
+.vercel
+pnpm-debug.log*
+.next-dev.*.log
