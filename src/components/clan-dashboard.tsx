@@ -84,6 +84,7 @@ export function ClanDashboard({ bundle, analytics }: { bundle: ClanBundle; analy
 
 function Overview({ bundle, analytics }: { bundle: ClanBundle; analytics: ClanAnalytics }) {
   const { clan } = bundle;
+  const current = analytics.current;
   return (
     <div className="grid gap-6">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -108,6 +109,62 @@ function Overview({ bundle, analytics }: { bundle: ClanBundle; analytics: ClanAn
           icon={<HeartPulse className="h-5 w-5" />}
         />
       </div>
+      <Panel className="overflow-hidden p-0">
+        <div className="relative p-5">
+          <div className="absolute inset-0 bg-gradient-to-br from-neon-pink/10 via-transparent to-neon-cyan/10" />
+          <div className="relative grid gap-5 xl:grid-cols-[0.85fr_1.15fr]">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-neon-pink">Current Clan War</p>
+              <h2 className="mt-2 text-2xl font-black text-white">
+                {current ? `Rank ${current.rank || "?"} in river race` : "River race data not exposed"}
+              </h2>
+              <p className="mt-2 text-sm leading-6 text-zinc-400">
+                Fame, repair points and member contribution come from the official clan river-race responses when
+                available.
+              </p>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <MetricCard label="Current Fame" value={formatNumber(analytics.totalFame)} tone="pink" />
+                <MetricCard label="Repair Points" value={formatNumber(analytics.totalRepair)} tone="cyan" />
+                <MetricCard label="Active Members" value={analytics.sortedParticipants.length} tone="lime" />
+                <MetricCard label="Avg Contribution" value={formatNumber(Math.round(analytics.avgContribution))} tone="amber" />
+              </div>
+            </div>
+            <div className="rounded-lg border border-white/10 bg-black/25 p-4">
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="font-black text-white">Top war contributors</h3>
+                <span className="rounded-md bg-white/[0.06] px-2 py-1 text-xs font-black text-zinc-300">
+                  {analytics.participants.length} visible
+                </span>
+              </div>
+              <div className="mt-4 grid gap-2">
+                {analytics.sortedParticipants.slice(0, 6).map((participant, index) => (
+                  <div
+                    key={participant.tag || participant.name || index}
+                    className="grid grid-cols-[2rem_1fr_auto] items-center gap-3 rounded-lg bg-white/[0.04] px-3 py-2"
+                  >
+                    <span className="font-black text-neon-pink">#{index + 1}</span>
+                    <span className="min-w-0">
+                      <span className="block truncate font-bold text-white">{participant.name || participant.tag || "Unknown"}</span>
+                      <span className="text-xs text-zinc-500">
+                        {participant.fame || 0} fame / {participant.repairPoints || 0} repair
+                      </span>
+                    </span>
+                    <span className="font-black text-white">
+                      {formatNumber((participant.fame || 0) + (participant.repairPoints || 0))}
+                    </span>
+                  </div>
+                ))}
+                {!analytics.sortedParticipants.length ? (
+                  <p className="rounded-lg border border-white/10 bg-white/[0.04] p-4 text-sm text-zinc-400">
+                    No member contribution rows are currently exposed for this clan. War trophies and clan profile data
+                    are still live API data.
+                  </p>
+                ) : null}
+              </div>
+            </div>
+          </div>
+        </div>
+      </Panel>
       <div className="grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
         <Panel className="p-5">
           <h2 className="text-xl font-black text-white">War Result Trend</h2>

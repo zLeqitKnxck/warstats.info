@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Activity,
+  AlertTriangle,
   Award,
   BadgeCheck,
   BarChart3,
@@ -28,8 +29,9 @@ import { DeckCard } from "@/components/deck-card";
 import { FavoriteButton } from "@/components/favorite-button";
 import { MetricCard } from "@/components/metric-card";
 import { Panel } from "@/components/ui/panel";
+import { buildClanAnalytics } from "@/lib/analytics/clan";
 import type { PlayerAnalytics } from "@/lib/analytics/player";
-import type { BattleLogEntry, Player, PlayerBundle } from "@/lib/clash/types";
+import type { BattleLogEntry, ClanBundle, Player, PlayerBundle } from "@/lib/clash/types";
 import { displayTag } from "@/lib/clash/tags";
 import { formatNumber, formatPercent, scoreLabel } from "@/lib/utils";
 
@@ -480,20 +482,118 @@ function BadgesTab({ player }: { player: Player }) {
 */
 
 function ClanTab({ player }: { player: Player }) {
+  const [bundle, setBundle] = useState<ClanBundle | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const clanTag = player.clan?.tag;
+
+  useEffect(() => {
+    if (!clanTag) return;
+    let active = true;
+    setLoading(true);
+    setError("");
+    fetch(`/api/clan/${clanTag.replace(/^#/, "")}`)
+      .then(async (response) => {
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || "Clan war data is unavailable.");
+        return payload as ClanBundle;
+      })
+      .then((payload) => {
+        if (active) setBundle(payload);
+      })
+      .catch((caught) => {
+        if (active) setError(caught instanceof Error ? caught.message : "Clan war data is unavailable.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [clanTag]);
+
   if (!player.clan) return <EmptyState text="The player is not in a clan, or clan data is not exposed." />;
+
+  const analytics = bundle ? buildClanAnalytics(bundle.clan, bundle.currentRiverRace, bundle.riverRaceLog) : null;
+  const current = analytics?.current;
+
   return (
-    <Panel className="p-5">
-      <h2 className="text-xl font-black text-white">Clan</h2>
-      <p className="mt-2 text-zinc-400">
-        {player.name} is currently listed in <span className="font-semibold text-white">{player.clan.name}</span>.
-      </p>
-      <a
-        href={`/clan/${player.clan.tag.replace(/^#/, "")}`}
-        className="focus-ring mt-5 inline-flex h-10 items-center gap-2 rounded-lg bg-neon-pink px-4 text-sm font-black text-white"
-      >
-        Open clan dashboard
-      </a>
-    </Panel>
+    <div className="grid gap-6">
+      <Panel className="p-5">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-neon-cyan">Clan War data</p>
+            <h2 className="mt-2 text-2xl font-black text-white">{player.clan.name}</h2>
+            <p className="mt-1 text-sm text-zinc-400">
+              {player.name} is currently listed in this clan. War data below comes from the clan river-race endpoints.
+            </p>
+          </div>
+          <a
+            href={`/clan/${player.clan.tag.replace(/^#/, "")}`}
+            className="focus-ring inline-flex h-10 items-center gap-2 rounded-lg bg-neon-pink px-4 text-sm font-black text-white"
+          >
+            Open full clan dashboard
+          </a>
+        </div>
+        {loading ? <p className="mt-4 text-sm text-zinc-400">Loading clan war data...</p> : null}
+        {error ? (
+          <div className="mt-4 flex items-start gap-3 rounded-lg border border-neon-amber/25 bg-neon-amber/10 p-4">
+            <AlertTriangle className="mt-0.5 h-5 w-5 text-neon-amber" />
+            <p className="text-sm leading-6 text-zinc-300">{error}</p>
+          </div>
+        ) : null}
+      </Panel>
+
+      {analytics ? (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <MetricCard label="Current Fame" value={formatNumber(analytics.totalFame)} tone="pink" />
+            <MetricCard label="Repair Points" value={formatNumber(analytics.totalRepair)} tone="cyan" />
+            <MetricCard label="Participation" value={formatPercent(analytics.participationRate, 0)} tone="lime" />
+            <MetricCard label="Race Rank" value={current?.rank || "N/A"} tone="amber" />
+          </div>
+
+          <div className="grid gap-6 xl:grid-cols-[0.9fr_1.1fr]">
+            <Panel className="p-5">
+              <h3 className="text-xl font-black text-white">Current Clan War</h3>
+              <div className="mt-4 grid gap-3">
+                <Availability label="Participants" value={`${analytics.participants.length} visible`} status={analytics.participants.length ? "available" : "limited"} />
+                <Availability label="War trophies" value={formatNumber(bundle?.clan.clanWarTrophies)} status="available" />
+                <Availability label="Current river race" value={current ? "Available" : "Not exposed"} status={current ? "available" : "limited"} />
+              </div>
+            </Panel>
+
+            <Panel className="p-5">
+              <h3 className="text-xl font-black text-white">Member Contributions</h3>
+              <div className="mt-4 grid gap-2">
+                {analytics.sortedParticipants.slice(0, 8).map((participant, index) => (
+                  <div
+                    key={participant.tag || participant.name || index}
+                    className="grid grid-cols-[2rem_1fr_auto] items-center gap-3 rounded-lg border border-white/10 bg-white/[0.04] p-3"
+                  >
+                    <span className="font-black text-neon-pink">#{index + 1}</span>
+                    <span className="min-w-0">
+                      <span className="block truncate font-black text-white">{participant.name || participant.tag || "Unknown"}</span>
+                      <span className="text-xs text-zinc-500">
+                        {participant.decksUsed || 0} decks - {participant.decksUsedToday || 0} today
+                      </span>
+                    </span>
+                    <span className="font-black text-white">
+                      {formatNumber((participant.fame || 0) + (participant.repairPoints || 0))}
+                    </span>
+                  </div>
+                ))}
+                {!analytics.sortedParticipants.length ? (
+                  <p className="rounded-lg border border-white/10 bg-white/[0.04] p-4 text-sm text-zinc-400">
+                    No current member contribution rows are exposed by the API for this clan.
+                  </p>
+                ) : null}
+              </div>
+            </Panel>
+          </div>
+        </>
+      ) : null}
+    </div>
   );
 }
 
