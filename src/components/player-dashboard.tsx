@@ -186,7 +186,7 @@ function OverviewTab({
           <p className="mt-1 text-sm text-zinc-400">
             Favourite card: {player.currentFavouriteCard?.name || "Not exposed by API"}
           </p>
-          <div className="mt-4 grid grid-cols-4 gap-2">
+          <div className="mt-4 grid grid-cols-4 justify-items-center gap-2">
             {(player.currentDeck || []).slice(0, 8).map((card) => (
               <CardIcon key={`${card.id}-${card.name}`} card={card} />
             ))}
