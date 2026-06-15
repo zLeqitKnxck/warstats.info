@@ -36,7 +36,7 @@ export function AdSlot({
       )}
       aria-label={label}
     >
-      {label} placeholder
+      Reserved {label.toLowerCase()}
     </div>
   );
 }

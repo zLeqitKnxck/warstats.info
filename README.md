@@ -1,127 +1,140 @@
-# WarPulse
+# WarStats
 
-Premium, unofficial Clash Royale player, deck and clan-war analytics built with Next.js App Router, TypeScript and Tailwind CSS.
+WarStats is an unofficial premium Clash Royale Clan War analytics dashboard for serious players and clan leaders.
+
+Claim ideas:
+- Clan War analytics built for serious players.
+- Track wars. Analyze decks. Improve faster.
+- The modern Clash Royale war stats dashboard.
 
 This content is unofficial and is not endorsed by Supercell. For more information see Supercell's Fan Content Policy.
 
 ## Features
 
 - Player lookup by tag with overview, battle history, decks, cards, badges, clan and raw API transparency.
-- CW-focused derived metrics: War Impact, CW Reliability, Participation Index, Deck Diversity and recent war form.
+- Clan War analytics: War Impact Score, CW Reliability, Participation Index, Recent War Form and War Deck Performance.
 - Clan dashboard with member table, current river race, warlog trend, contribution ranking, inactive members and clan health.
 - Compare page for two players or two clans.
 - Rankings/discover page.
-- SEO landing pages, sitemap generator, robots.txt, metadata, Open Graph and JSON-LD.
-- Server-side Clash Royale API proxy so the API token is never exposed to the client.
+- SEO landing pages, sitemap generator, robots.txt, metadata, Open Graph, manifest and JSON-LD.
+- Server-side Clash Royale API proxy layer so the API token is never exposed to the client.
+- Configurable API base URL for official API or a future fixed-IP proxy.
+- `/api/health/clash` health check route for production diagnostics.
 - Cache layer with Upstash Redis REST support and in-memory fallback.
 - AdSense-ready `AdSlot` component, `ads.txt` placeholder and consent banner placeholder.
 
 ## Installation
-
-This repo uses `pnpm`.
 
 ```bash
 pnpm install
 pnpm dev
 ```
 
-If your shell does not have Node installed, use the bundled Codex runtime path shown in the app context.
+If your shell does not have Node installed, use the bundled Codex runtime path shown in the Codex app context.
 
-## Local Development
+## Environment Variables
 
 Copy `.env.example` to `.env.local`.
 
-```bash
-cp .env.example .env.local
+```env
+CLASH_ROYALE_API_TOKEN=
+CLASH_ROYALE_API_BASE_URL=https://api.clashroyale.com/v1
+USE_MOCKS=false
+NEXT_PUBLIC_SITE_URL=https://warstats.info
+NEXT_PUBLIC_ADSENSE_CLIENT_ID=
 ```
 
-For UI development without a Clash Royale API token:
+For local UI development without a token only:
 
 ```env
 USE_MOCKS=true
+NEXT_PUBLIC_SITE_URL=http://localhost:3000
 ```
 
-Then open `http://localhost:3000`.
+Validate the environment:
 
-## API Key Setup
+```bash
+pnpm validate:env
+```
 
-1. Create an API token at https://developer.clashroyale.com/.
-2. Add it to `.env.local`:
+## Clash Royale API And Vercel IP Issue
+
+The official Clash Royale API binds API keys to allowed IP addresses. Vercel Hobby/standard serverless deployments do not provide one stable outbound IP, so production may return:
+
+```text
+Invalid authorization: API key does not allow access from IP ...
+```
+
+WarStats supports a proxy by changing:
 
 ```env
-CLASH_ROYALE_API_TOKEN=your_server_side_token
-CLASH_ROYALE_API_BASE_URL=https://api.clashroyale.com/v1
-USE_MOCKS=false
+CLASH_ROYALE_API_BASE_URL=https://your-fixed-ip-proxy.example.com/v1
 ```
 
-The token is only read from server code in `src/lib/clash/client.ts`.
+See `docs/clash-api-vercel-ip-issue.md`.
 
-## Deployment On Vercel
+## Health Check
 
-1. Push the repo to GitHub.
-2. Import the project in Vercel.
-3. Add environment variables from `.env.example`.
-4. Set `NEXT_PUBLIC_SITE_URL` to your production domain.
-5. Keep `USE_MOCKS=false`.
+Open the human-readable page:
+
+```text
+https://warstats.info/api-health
+```
+
+Open the JSON route:
+
+```text
+https://warstats.info/api/health/clash
+```
+
+The response never leaks the token. It reports whether the base URL is reachable, whether a token is configured and whether `/cards` can be called.
+
+## Vercel Deployment
+
+1. Import the project in Vercel.
+2. Add environment variables from `.env.example`.
+3. Set `NEXT_PUBLIC_SITE_URL=https://warstats.info`.
+4. Set `USE_MOCKS=false`.
+5. Configure either a valid official API token from an allowed IP or a fixed-IP proxy.
 6. Deploy.
 
-## AdSense Later
+## IONOS Domain Setup
 
-Ads are placeholders until you set:
+Add both domains in Vercel:
 
-```env
-NEXT_PUBLIC_ENABLE_ADS=true
-NEXT_PUBLIC_ADSENSE_CLIENT_ID=ca-pub-xxxxxxxxxxxxxxxx
-```
+- `warstats.info`
+- `www.warstats.info`
 
-Update `public/ads.txt` after AdSense approval. The layout reserves ad space to reduce CLS.
+IONOS DNS:
+
+- A `@` -> `216.198.79.1`
+- CNAME `www` -> `cname.vercel-dns.com`
+
+Do not enable IONOS Webspace/CDN/Cloudflare in front of Vercel unless you intentionally manage SSL/CDN there. Remove old AAAA records unless Vercel specifically asks for them. See `docs/deployment-vercel-ionos.md`.
 
 ## Branding
 
-- App name and domain: `src/lib/site.ts`.
-- Name ideas: `docs/name-ideas.md`.
+- App name, domain and primary metadata: `src/lib/site.ts`.
+- Header/footer logo text flows from `siteConfig.name`.
+- PWA manifest: `src/app/manifest.ts`.
+- Name research: `docs/name-ideas.md`.
 - Hero/OG asset: `public/assets/generated/analytics-hero.png`.
-- Footer disclaimer: `src/components/site/footer.tsx`.
-
-## Assets
-
-Allowed asset policy is documented in `docs/assets-policy.md`.
-
-Suggested folders:
-
-- `public/assets/cards`
-- `public/assets/icons`
-- `public/assets/placeholders`
-- `public/assets/generated`
-
-Use only official API images, compliant fan kit assets or original neutral assets.
 
 ## Adding API Endpoints
 
 1. Add types in `src/lib/clash/types.ts`.
 2. Add a cached loader in `src/lib/clash/client.ts`.
 3. Expose it through `src/app/api/.../route.ts` when client components need it.
-4. Add transparency notes for any unavailable or derived fields.
+4. Add transparency notes for unavailable or derived fields.
+5. Keep token usage server-side only.
 
-## Known API Limits
+## Production Checklist
 
-See `docs/api-limitations.md`.
-
-Important boundaries:
-
-- Battlelog is recent only.
-- Player lifetime war history cannot be fully reconstructed before tracking starts.
-- Fame and repair points are clan river-race data, not player battlelog data.
-- Derived metrics are not official values.
-- 429 rate limits require cache and backoff.
-
-## Launch To-Do
-
-- Pick final brand and verify domain/trademark availability.
+- `pnpm validate:env`
+- `pnpm lint`
+- `pnpm typecheck`
+- `pnpm build`
+- Confirm `/api-health` and `/api/health/clash`.
+- Confirm Vercel domain shows Valid Configuration.
 - Replace privacy, terms and contact templates with legal text for your jurisdiction.
-- Configure real Clash Royale API token.
-- Configure production URL and sitemap.
-- Add Redis-compatible cache for production traffic.
-- Set up monitoring and error logging without sensitive tokens.
-- Submit sitemap in Google Search Console.
-- Add original launch guides from `docs/seo-strategy.md`.
+- Submit `https://warstats.info/sitemap.xml` in Google Search Console.

@@ -5,7 +5,7 @@ import { ShieldCheck, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
-const key = "warpulse-consent-v1";
+const key = "warstats-consent-v1";
 
 export function ConsentBanner() {
   const [visible, setVisible] = useState(false);
@@ -22,7 +22,7 @@ export function ConsentBanner() {
         <div className="flex gap-3">
           <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-neon-cyan" />
           <p className="text-sm leading-6 text-zinc-300">
-            We use only essential local storage today. Analytics and ads are placeholders until you enable them
+            We use only essential local storage today. Analytics and ads stay inactive until you enable them
             and connect a consent provider.
           </p>
         </div>

@@ -10,7 +10,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tag
   } catch (error) {
     if (error instanceof ClashApiError) {
       return NextResponse.json(
-        { error: error.message, reason: error.reason, status: error.status },
+        { error: error.message, reason: error.reason, status: error.status, errorCode: error.code, hint: error.hint },
         { status: error.status }
       );
     }

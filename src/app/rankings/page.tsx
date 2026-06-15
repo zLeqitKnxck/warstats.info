@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 
 import { MetricCard } from "@/components/metric-card";
 import { Panel, SectionHeader } from "@/components/ui/panel";
-import { getRankingBundle } from "@/lib/clash/client";
+import { ApiErrorCard } from "@/components/api-error-card";
+import { ClashApiError, getRankingBundle } from "@/lib/clash/client";
 import { displayTag } from "@/lib/clash/tags";
 import { siteConfig } from "@/lib/site";
 import { formatNumber } from "@/lib/utils";
@@ -14,15 +15,23 @@ export const metadata: Metadata = {
   alternates: { canonical: `${siteConfig.url}/rankings` }
 };
 
+export const dynamic = "force-dynamic";
+
 export default async function RankingsPage() {
-  const bundle = await getRankingBundle();
+  let bundle;
+  try {
+    bundle = await getRankingBundle();
+  } catch (error) {
+    if (error instanceof ClashApiError) return <ApiErrorCard error={error} context="rankings" />;
+    throw error;
+  }
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       <SectionHeader eyebrow="Discover" title="Rankings from official API locations">
         <p>
-          Global and regional leaderboards can be expanded with location-specific pages. Demo mode uses placeholders
-          until an API token is configured.
+          Global and regional leaderboards can be expanded with location-specific pages. Local mock mode is only for
+          development; production uses the server-side API configuration.
         </p>
       </SectionHeader>
       <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

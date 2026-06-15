@@ -12,7 +12,7 @@ type Favorite = {
   name: string;
 };
 
-const key = "warpulse-favorites";
+const key = "warstats-favorites";
 
 export function FavoriteButton({ type, tag, name }: Favorite) {
   const [active, setActive] = useState(false);

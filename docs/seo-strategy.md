@@ -48,7 +48,7 @@
 ## Launch Plan
 
 1. Choose final brand and domain after trademark and domain checks.
-2. Set `NEXT_PUBLIC_SITE_URL` to the production URL.
+2. Set `NEXT_PUBLIC_SITE_URL=https://warstats.info`.
 3. Add the official Clash Royale API token to Vercel environment variables.
 4. Keep `USE_MOCKS=false` in production.
 5. Replace legal templates with jurisdiction-specific text.
@@ -91,3 +91,11 @@
 ## Long-Term Authority
 
 Build authority through original explanations, transparent methodology, consistent data quality, useful internal tools and clear legal compliance. Do not use cloaking, keyword stuffing, hidden text, copied competitor content or link spam.
+
+## WarStats Domain Notes
+
+- Main canonical domain: `https://warstats.info`.
+- `www.warstats.info` redirects to the apex domain through `middleware.ts`.
+- Do not use Vercel preview URLs as canonical URLs.
+- Keep `/api/health/clash` in operations docs and support flows rather than SEO navigation.
+- Use original DeckAI/CWStats-inspired feature language, not copied competitor wording.

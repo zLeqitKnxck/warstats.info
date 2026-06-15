@@ -4,7 +4,7 @@ All names avoid "clash", "royale", "supercell" and protected marks. Domain avail
 
 | Name | Possible domain | Claim | Why it fits | Availability note |
 | --- | --- | --- | --- | --- |
-| WarPulse | warpulse.gg | Feel every war signal | Short, CW-focused, energetic | Check separately |
+| WarStats | warstats.info | Clan War analytics built for serious players | Direct, SEO-friendly and now selected for production | Domain selected |
 | DeckForge | deckforge.gg | Build sharper battle plans | Strong for deck tooling | Check separately |
 | ArenaLens | arenalens.gg | See the arena clearly | Analytics and visibility | Check separately |
 | RiverStats | riverstats.gg | Read the river race | CW2-specific without trademarks | Check separately |

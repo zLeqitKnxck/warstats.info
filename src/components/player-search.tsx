@@ -26,7 +26,7 @@ export function PlayerSearch({
   const [error, setError] = useState("");
 
   useEffect(() => {
-    const stored = localStorage.getItem("warpulse-recent-tags");
+    const stored = localStorage.getItem("warstats-recent-tags");
     setRecent(stored ? JSON.parse(stored) : []);
   }, []);
 
@@ -38,7 +38,7 @@ export function PlayerSearch({
       return;
     }
     const nextRecent = [normalized, ...recent.filter((item) => item !== normalized)].slice(0, 5);
-    localStorage.setItem("warpulse-recent-tags", JSON.stringify(nextRecent));
+    localStorage.setItem("warstats-recent-tags", JSON.stringify(nextRecent));
     router.push(`/${mode}/${encodeTagForRoute(normalized)}`);
   }
 

@@ -105,7 +105,7 @@ export default function HomePage() {
       <section className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
         <SectionHeader eyebrow="SEO content" title="Player stats, deck stats and clan war stats without shortcuts">
           <p>
-            Use WarPulse to inspect public player performance, understand recent decks and compare clan war
+            Use WarStats to inspect public player performance, understand recent decks and compare clan war
             contribution using white-hat, indexable pages. No cloaking, scraped private data, fake leaderboards or
             hidden text are used. Pages are rendered with semantic HTML, canonical URLs and structured internal links.
           </p>

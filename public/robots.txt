@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://warpulse.gg/sitemap.xml
+Sitemap: https://warstats.info/sitemap.xml

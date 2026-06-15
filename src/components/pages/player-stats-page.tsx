@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { ApiErrorCard } from "@/components/api-error-card";
 import { PlayerDashboard } from "@/components/player-dashboard";
 import { buildPlayerAnalytics } from "@/lib/analytics/player";
 import { ClashApiError, getPlayerBundle } from "@/lib/clash/client";
@@ -51,6 +52,7 @@ export async function PlayerStatsPage({ tag }: { tag: string }) {
     );
   } catch (error) {
     if (error instanceof ClashApiError && [400, 404].includes(error.status)) notFound();
+    if (error instanceof ClashApiError) return <ApiErrorCard error={error} context="player" />;
     throw error;
   }
 }

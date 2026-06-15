@@ -1,9 +1,9 @@
 export const siteConfig = {
-  name: "WarPulse",
-  domain: "warpulse.gg",
+  name: "WarStats",
+  domain: "warstats.info",
   description:
-    "Premium analytics for player stats, clan war performance, decks and battle history using legal Clash Royale API data.",
-  url: process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
+    "Clan War analytics built for serious players. Track wars, analyze decks and improve faster using legal Clash Royale API data.",
+  url: process.env.NEXT_PUBLIC_SITE_URL || "https://warstats.info",
   ogImage: "/assets/generated/analytics-hero.png",
   disclaimer:
     "This content is unofficial and is not endorsed by Supercell. For more information see Supercell's Fan Content Policy."

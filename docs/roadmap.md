@@ -10,6 +10,9 @@
 - SEO Basics.
 - AdSense-ready Layout.
 - API transparency and legal footer disclaimer.
+- Production-safe API blocked/error card.
+- `/api/health/clash` health route.
+- Vercel/IONOS deployment documentation.
 
 ## V1
 
@@ -21,6 +24,8 @@
 - Share Cards.
 - Improved deck archetype detection.
 - Location-based ranking pages.
+- API proxy deployment flow for fixed outbound IP.
+- Health status UI page for operators.
 
 ## V2
 
@@ -41,3 +46,4 @@
 - Multi-clan family dashboard.
 - API-safe notification workflows.
 - Shareable image cards for players and clans.
+- Discord bot or webhook workflows for clan leaders.

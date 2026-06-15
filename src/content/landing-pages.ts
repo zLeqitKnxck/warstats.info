@@ -18,7 +18,7 @@ export const landingPages: LandingPage[] = [
       {
         title: "What this tracker measures",
         body: [
-          "WarPulse detects recent war-like battles from official battlelog fields, then calculates winrate, average crowns, reliability, participation and deck diversity.",
+          "WarStats detects recent war-like battles from official battlelog fields, then calculates winrate, average crowns, reliability, participation and deck diversity.",
           "Clan river race endpoints can expose fame, repair points, boat attacks and decks used for participants where the API provides them."
         ]
       },
@@ -137,9 +137,9 @@ export const landingPages: LandingPage[] = [
   {
     slug: "about",
     eyebrow: "About",
-    title: "About WarPulse",
+    title: "About WarStats",
     description:
-      "WarPulse is an unofficial analytics site for players and clans, designed around legal data access and transparent limitations.",
+      "WarStats is an unofficial analytics site for players and clans, designed around legal data access and transparent limitations.",
     sections: [
       {
         title: "Product principles",
@@ -164,7 +164,7 @@ export const landingPages: LandingPage[] = [
         ]
       },
       {
-        title: "Ads and analytics placeholders",
+        title: "Ads and analytics readiness",
         body: [
           "Google AdSense and analytics are not active until publisher IDs and consent tooling are configured.",
           "Replace this template with jurisdiction-specific legal text before production launch."
@@ -204,7 +204,7 @@ export const landingPages: LandingPage[] = [
         title: "Before launch",
         body: [
           "Replace this page with your real support email, imprint details where required and privacy contact.",
-          "Suggested inboxes: support@example.com, legal@example.com and partnerships@example.com."
+          "Suggested inboxes: support@warstats.info, legal@warstats.info and partnerships@warstats.info."
         ]
       }
     ]

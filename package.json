@@ -1,5 +1,5 @@
 {
-  "name": "api-royale",
+  "name": "warstats",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint . --max-warnings=0",
     "typecheck": "tsc --noEmit",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "validate:env": "node --experimental-strip-types scripts/validate-env.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.80.10",

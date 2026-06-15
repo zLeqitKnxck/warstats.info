@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { ApiErrorCard } from "@/components/api-error-card";
 import { ClanDashboard } from "@/components/clan-dashboard";
 import { buildClanAnalytics } from "@/lib/analytics/clan";
 import { ClashApiError, getClanBundle } from "@/lib/clash/client";
@@ -51,6 +52,7 @@ export async function ClanStatsPage({ tag }: { tag: string }) {
     );
   } catch (error) {
     if (error instanceof ClashApiError && [400, 404].includes(error.status)) notFound();
+    if (error instanceof ClashApiError) return <ApiErrorCard error={error} context="clan" />;
     throw error;
   }
 }
