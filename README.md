@@ -20,6 +20,8 @@ This content is unofficial and is not endorsed by Supercell. For more informatio
 - Server-side Clash Royale API proxy layer so the API token is never exposed to the client.
 - Configurable API base URL for official API or a future fixed-IP proxy.
 - `/api/health/clash` health check route for production diagnostics.
+- Optional `/api/meta/decks` integration for a legal live meta deck data provider.
+- Optional `/api/search/players` integration for a legal player-name index.
 - Cache layer with Upstash Redis REST support and in-memory fallback.
 - AdSense-ready `AdSlot` component, `ads.txt` placeholder and consent banner placeholder.
 
@@ -42,7 +44,13 @@ CLASH_ROYALE_API_BASE_URL=https://api.clashroyale.com/v1
 USE_MOCKS=false
 NEXT_PUBLIC_SITE_URL=https://warstats.info
 NEXT_PUBLIC_ADSENSE_CLIENT_ID=
+META_DECKS_API_URL=
+META_DECKS_API_TOKEN=
+PLAYER_SEARCH_INDEX_URL=
+PLAYER_SEARCH_INDEX_TOKEN=
 ```
+
+`META_DECKS_API_URL` and `PLAYER_SEARCH_INDEX_URL` are optional integrations. WarStats does not fabricate live meta decks or global player-name search results when no legal provider/index is configured.
 
 For local UI development without a token only:
 

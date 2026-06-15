@@ -19,6 +19,26 @@ export type AiDeckSuggestion = {
 
 export type AiDeckMode = "war" | "ladder" | "cycle";
 
+export type MetaDeck = {
+  name: string;
+  archetype: string;
+  cards: string[];
+  source?: string;
+  popularity?: number;
+  winrate?: number;
+};
+
+export type AiDeckOptions = {
+  adaptToCollection?: boolean;
+  respectEvolutions?: boolean;
+  includeHeroes?: boolean;
+  preferCardLevels?: boolean;
+  requiredCardNames?: string[];
+  enemyCardNames?: string[];
+  metaDecks?: MetaDeck[];
+  metaSourceConfigured?: boolean;
+};
+
 const winConditionKeywords = [
   "hog",
   "giant",
@@ -36,6 +56,7 @@ const buildingKeywords = ["cannon", "tesla", "furnace", "hut", "mortar", "x-bow"
 const airKeywords = ["dragon", "minion", "bats", "phoenix", "flying", "musketeer", "archer", "wizard"];
 const swarmKeywords = ["skeleton", "goblin", "bats", "minion", "barbarian", "guards"];
 const controlKeywords = ["miner", "poison", "tornado", "bowler", "ghost", "delivery", "log"];
+const heroKeywords = ["monk", "little prince", "skeleton king", "archer queen", "golden knight", "mighty miner"];
 
 function includesAny(card: ClashCard, keywords: string[]) {
   const name = card.name.toLowerCase();
@@ -64,9 +85,9 @@ function fourCardCycle(cards: ClashCard[]) {
   return costs.sort((a, b) => a - b).slice(0, 4).reduce((sum, cost) => sum + cost, 0);
 }
 
-function levelScore(card: ClashCard) {
-  if (!card.level || !card.maxLevel) return 7;
-  return clamp((card.level / card.maxLevel) * 10, 1, 10);
+function levelScore(card: ClashCard, respectEvolutions = false) {
+  const base = card.level && card.maxLevel ? clamp((card.level / card.maxLevel) * 10, 1, 10) : 7;
+  return respectEvolutions && card.iconUrls?.evolutionMedium ? clamp(base + 0.7, 1, 10) : base;
 }
 
 function rolesFor(cards: ClashCard[]) {
@@ -80,10 +101,20 @@ function rolesFor(cards: ClashCard[]) {
   return Array.from(roles);
 }
 
-function pickBest(pool: ClashCard[], predicate: (card: ClashCard) => boolean, used: Set<string>) {
+function pickBest(
+  pool: ClashCard[],
+  predicate: (card: ClashCard) => boolean,
+  used: Set<string>,
+  preferLevels = true,
+  respectEvolutions = false
+) {
   return pool
     .filter((card) => !used.has(String(card.id || card.name)) && predicate(card))
-    .sort((a, b) => levelScore(b) - levelScore(a) || (a.elixirCost || 4) - (b.elixirCost || 4))[0];
+    .sort((a, b) =>
+      preferLevels
+        ? levelScore(b, respectEvolutions) - levelScore(a, respectEvolutions) || (a.elixirCost || 4) - (b.elixirCost || 4)
+        : (a.elixirCost || 4) - (b.elixirCost || 4)
+    )[0];
 }
 
 function addCard(deck: ClashCard[], card: ClashCard | undefined, used: Set<string>) {
@@ -123,18 +154,63 @@ function scoreDeck(cards: ClashCard[], mode: AiDeckMode) {
   return { score, confidence: clamp(55 + roles.length * 8 + (cards.length === 8 ? 12 : 0)), roles, cost, cycle };
 }
 
-function buildSuggestion(pool: ClashCard[], mode: AiDeckMode, archetype: string, preferred: string[]) {
+function findByName(pool: ClashCard[], name: string) {
+  const normalized = name.trim().toLowerCase();
+  return pool.find((card) => card.name.toLowerCase() === normalized || card.name.toLowerCase().includes(normalized));
+}
+
+function counterPreferences(enemyCardNames: string[]) {
+  const enemy = enemyCardNames.join(" ").toLowerCase();
+  const prefs = new Set<string>();
+  if (enemy.includes("hog") || enemy.includes("ram") || enemy.includes("royal hogs")) {
+    ["cannon", "tesla", "fisherman", "tornado", "building"].forEach((item) => prefs.add(item));
+  }
+  if (enemy.includes("balloon") || enemy.includes("lava") || enemy.includes("dragon")) {
+    ["musketeer", "flying", "minion", "phoenix", "inferno"].forEach((item) => prefs.add(item));
+  }
+  if (enemy.includes("graveyard") || enemy.includes("skeleton")) {
+    ["poison", "mother witch", "valkyrie", "delivery", "bowler"].forEach((item) => prefs.add(item));
+  }
+  if (enemy.includes("golem") || enemy.includes("giant")) {
+    ["inferno", "mini p.e.k.k.a", "bowler", "cannon", "tesla"].forEach((item) => prefs.add(item));
+  }
+  if (enemy.includes("bait") || enemy.includes("barrel") || enemy.includes("princess")) {
+    ["log", "arrows", "snowball", "delivery", "zap"].forEach((item) => prefs.add(item));
+  }
+  return Array.from(prefs);
+}
+
+function buildSuggestion(
+  pool: ClashCard[],
+  mode: AiDeckMode,
+  archetype: string,
+  preferred: string[],
+  options: AiDeckOptions = {}
+) {
   const deck: ClashCard[] = [];
   const used = new Set<string>();
   const targetCost = mode === "cycle" ? 3.0 : mode === "war" ? 3.6 : 3.4;
+  const preferLevels = options.preferCardLevels !== false;
+  const respectEvolutions = options.respectEvolutions !== false;
+  const required = (options.requiredCardNames || []).map((name) => findByName(pool, name)).filter(Boolean) as ClashCard[];
+  const counterPrefs = counterPreferences(options.enemyCardNames || []);
+  const metaPrefs =
+    options.metaDecks
+      ?.flatMap((deck) => deck.cards)
+      .filter((name) => preferred.some((keyword) => name.toLowerCase().includes(keyword))) || [];
 
-  addCard(deck, pickBest(pool, (card) => includesAny(card, preferred), used), used);
-  addCard(deck, pickBest(pool, (card) => includesAny(card, winConditionKeywords), used), used);
-  addCard(deck, pickBest(pool, (card) => includesAny(card, spellKeywords), used), used);
-  addCard(deck, pickBest(pool, (card) => includesAny(card, spellKeywords), used), used);
-  addCard(deck, pickBest(pool, (card) => includesAny(card, buildingKeywords), used), used);
-  addCard(deck, pickBest(pool, (card) => includesAny(card, airKeywords), used), used);
-  addCard(deck, pickBest(pool, (card) => includesAny(card, swarmKeywords), used), used);
+  required.forEach((card) => addCard(deck, card, used));
+  addCard(
+    deck,
+    pickBest(pool, (card) => includesAny(card, [...counterPrefs, ...metaPrefs, ...preferred]), used, preferLevels, respectEvolutions),
+    used
+  );
+  addCard(deck, pickBest(pool, (card) => includesAny(card, winConditionKeywords), used, preferLevels, respectEvolutions), used);
+  addCard(deck, pickBest(pool, (card) => includesAny(card, spellKeywords), used, preferLevels, respectEvolutions), used);
+  addCard(deck, pickBest(pool, (card) => includesAny(card, spellKeywords), used, preferLevels, respectEvolutions), used);
+  addCard(deck, pickBest(pool, (card) => includesAny(card, buildingKeywords), used, preferLevels, respectEvolutions), used);
+  addCard(deck, pickBest(pool, (card) => includesAny(card, airKeywords), used, preferLevels, respectEvolutions), used);
+  addCard(deck, pickBest(pool, (card) => includesAny(card, swarmKeywords), used, preferLevels, respectEvolutions), used);
   completeDeck(deck, pool, used, targetCost);
 
   const analysis = scoreDeck(deck, mode);
@@ -142,6 +218,7 @@ function buildSuggestion(pool: ClashCard[], mode: AiDeckMode, archetype: string,
   if (!analysis.roles.includes("Dual spell package")) warnings.push("Only one strong spell package detected.");
   if (!analysis.roles.includes("Air coverage")) warnings.push("Air coverage is light.");
   if (!analysis.roles.includes("Defensive building")) warnings.push("No reliable building detected.");
+  if (!options.metaSourceConfigured) warnings.push("Current meta source is not configured; using collection and local battle data only.");
 
   return {
     id: `${mode}-${archetype.toLowerCase().replace(/\s+/g, "-")}`,
@@ -154,20 +231,34 @@ function buildSuggestion(pool: ClashCard[], mode: AiDeckMode, archetype: string,
     fourCardCycle: analysis.cycle,
     roles: analysis.roles,
     reasons: [
-      `Built around ${deck[0]?.name || "your highest-synergy card"}.`,
+      options.enemyCardNames?.length
+        ? `Counters target cards: ${options.enemyCardNames.slice(0, 4).join(", ")}.`
+        : `Built around ${deck[0]?.name || "your highest-synergy card"}.`,
       `Targets a ${targetCost.toFixed(1)} elixir profile for ${mode} play.`,
-      "Balances win condition, spells, defense and support from available cards."
+      options.metaSourceConfigured
+        ? "Weighted with configured live meta deck source."
+        : "Balances win condition, spells, defense and support from available cards."
     ],
     warnings,
     copyLink: buildDeckCopyLink(deck)
   } satisfies AiDeckSuggestion;
 }
 
-export function buildAiDeckSuggestions(cards: ClashCard[], mode: AiDeckMode = "war") {
-  const pool = uniqueCards(cards).filter((card) => card.name);
+export function buildAiDeckSuggestions(cards: ClashCard[], mode: AiDeckMode = "war", options: AiDeckOptions = {}) {
+  const pool = uniqueCards(cards).filter(
+    (card) => card.name && (options.includeHeroes !== false || !includesAny(card, heroKeywords))
+  );
   if (pool.length < 8) return [];
 
-  const templates =
+  const liveMetaTemplates =
+    options.metaDecks
+      ?.filter((deck) => deck.cards?.length)
+      .slice()
+      .sort((a, b) => (b.winrate || 0) - (a.winrate || 0) || (b.popularity || 0) - (a.popularity || 0))
+      .slice(0, 3)
+      .map((deck) => [deck.archetype || deck.name || "Meta", deck.cards] as [string, string[]]) || [];
+
+  const fallbackTemplates =
     mode === "cycle"
       ? [
           ["Cycle", ["hog", "miner", "skeleton", "goblin"]],
@@ -185,9 +276,10 @@ export function buildAiDeckSuggestions(cards: ClashCard[], mode: AiDeckMode = "w
             ["War Pressure", ["hog", "ram rider", "royal hogs", "fireball"]],
             ["War Defense", ["mortar", "furnace", "cannon", "tornado"]]
           ];
+  const templates = liveMetaTemplates.length ? liveMetaTemplates : fallbackTemplates;
 
   return templates
-    .map(([archetype, preferred]) => buildSuggestion(pool, mode, archetype as string, preferred as string[]))
+    .map(([archetype, preferred]) => buildSuggestion(pool, mode, archetype as string, preferred as string[], options))
     .filter((suggestion) => suggestion.cards.length === 8)
     .sort((a, b) => b.score - a.score)
     .slice(0, 3);

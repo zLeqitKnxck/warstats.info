@@ -1,12 +1,12 @@
 "use client";
 
-import { BrainCircuit, Copy, Sparkles, Wand2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { BrainCircuit, CheckCircle2, Copy, Search, ShieldAlert, Sparkles, Wand2, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 
 import { CardIcon } from "@/components/card-icon";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/ui/panel";
-import { buildAiDeckSuggestions, type AiDeckMode } from "@/lib/analytics/ai-deck-builder";
+import { buildAiDeckSuggestions, type AiDeckMode, type MetaDeck } from "@/lib/analytics/ai-deck-builder";
 import type { ClashCard } from "@/lib/clash/types";
 import { cn } from "@/lib/utils";
 
@@ -19,7 +19,87 @@ const modes: Array<{ id: AiDeckMode; label: string; hint: string }> = [
 export function AiDeckBuilder({ cards }: { cards: ClashCard[] }) {
   const [mode, setMode] = useState<AiDeckMode>("war");
   const [copied, setCopied] = useState("");
-  const suggestions = useMemo(() => buildAiDeckSuggestions(cards, mode), [cards, mode]);
+  const [adaptToCollection, setAdaptToCollection] = useState(true);
+  const [respectEvolutions, setRespectEvolutions] = useState(true);
+  const [includeHeroes, setIncludeHeroes] = useState(true);
+  const [preferCardLevels, setPreferCardLevels] = useState(true);
+  const [requiredCards, setRequiredCards] = useState<string[]>([]);
+  const [cardQuery, setCardQuery] = useState("");
+  const [enemyDeck, setEnemyDeck] = useState("");
+  const [metaDecks, setMetaDecks] = useState<MetaDeck[]>([]);
+  const [metaConfigured, setMetaConfigured] = useState(false);
+  const [metaMessage, setMetaMessage] = useState("Checking live meta source...");
+
+  const availableCards = useMemo(
+    () =>
+      cards
+        .filter((card, index, pool) => card.name && pool.findIndex((item) => item.name === card.name) === index)
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [cards]
+  );
+  const matches = useMemo(() => {
+    const query = cardQuery.trim().toLowerCase();
+    if (!query) return [];
+    return availableCards.filter((card) => card.name.toLowerCase().includes(query)).slice(0, 8);
+  }, [availableCards, cardQuery]);
+  const enemyCardNames = useMemo(
+    () =>
+      enemyDeck
+        .split(/[\n,;]+/)
+        .map((item) => item.trim())
+        .filter(Boolean)
+        .slice(0, 8),
+    [enemyDeck]
+  );
+  const suggestions = useMemo(
+    () =>
+      buildAiDeckSuggestions(cards, mode, {
+        adaptToCollection,
+        respectEvolutions,
+        includeHeroes,
+        preferCardLevels,
+        requiredCardNames: requiredCards,
+        enemyCardNames,
+        metaDecks,
+        metaSourceConfigured: metaConfigured
+      }),
+    [
+      adaptToCollection,
+      cards,
+      enemyCardNames,
+      includeHeroes,
+      metaConfigured,
+      metaDecks,
+      mode,
+      preferCardLevels,
+      requiredCards,
+      respectEvolutions
+    ]
+  );
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/meta/decks")
+      .then((response) => response.json())
+      .then((payload) => {
+        if (!active) return;
+        setMetaDecks(Array.isArray(payload.decks) ? payload.decks : []);
+        setMetaConfigured(Boolean(payload.configured));
+        setMetaMessage(
+          payload.configured
+            ? `Live meta source connected (${payload.decks?.length || 0} decks).`
+            : payload.message || "No live meta source configured."
+        );
+      })
+      .catch(() => {
+        if (!active) return;
+        setMetaConfigured(false);
+        setMetaMessage("Live meta source is unavailable right now.");
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function copyDeck(id: string, link: string) {
     if (link === "#") return;
@@ -41,8 +121,8 @@ export function AiDeckBuilder({ cards }: { cards: ClashCard[] }) {
               </p>
               <h2 className="mt-2 text-2xl font-black text-white">Build a stronger deck from this collection</h2>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-400">
-                Heuristic AI-style builder using available API card data. It does not invent meta data; it scores
-                elixir curve, cycle, roles, coverage and card levels.
+                Builds from your visible collection, optional live meta source and counter targets. If no legal meta
+                feed is configured, WarStats says so instead of inventing deck statistics.
               </p>
             </div>
             <div className="grid grid-cols-3 rounded-lg bg-white/[0.05] p-1">
@@ -63,6 +143,91 @@ export function AiDeckBuilder({ cards }: { cards: ClashCard[] }) {
             </div>
           </div>
 
+          <div className="mt-5 grid gap-4 xl:grid-cols-[0.9fr_1.1fr]">
+            <div className="rounded-lg border border-white/10 bg-black/25 p-4">
+              <div className="flex items-start gap-3">
+                {metaConfigured ? (
+                  <CheckCircle2 className="mt-0.5 h-5 w-5 text-neon-lime" />
+                ) : (
+                  <ShieldAlert className="mt-0.5 h-5 w-5 text-neon-amber" />
+                )}
+                <div>
+                  <p className="text-sm font-black text-white">Meta data status</p>
+                  <p className="mt-1 text-sm leading-6 text-zinc-400">{metaMessage}</p>
+                </div>
+              </div>
+              <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                <Toggle label="Adapt to own cards" checked={adaptToCollection} onChange={setAdaptToCollection} />
+                <Toggle label="Respect evolutions" checked={respectEvolutions} onChange={setRespectEvolutions} />
+                <Toggle label="Allow heroes" checked={includeHeroes} onChange={setIncludeHeroes} />
+                <Toggle label="Prefer card levels" checked={preferCardLevels} onChange={setPreferCardLevels} />
+              </div>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="rounded-lg border border-white/10 bg-black/25 p-4">
+                <p className="text-sm font-black text-white">Must-have cards</p>
+                <div className="relative mt-3">
+                  <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-zinc-500" />
+                  <input
+                    value={cardQuery}
+                    onChange={(event) => setCardQuery(event.target.value)}
+                    placeholder="Search own cards"
+                    className="focus-ring h-10 w-full rounded-lg border border-white/10 bg-black/30 pl-9 pr-3 text-sm font-semibold text-white placeholder:text-zinc-600"
+                  />
+                  {matches.length ? (
+                    <div className="absolute z-20 mt-2 w-full rounded-lg border border-white/10 bg-zinc-950 p-1 shadow-panel">
+                      {matches.map((card) => (
+                        <button
+                          key={card.name}
+                          type="button"
+                          onClick={() => {
+                            setRequiredCards((items) =>
+                              items.includes(card.name) || items.length >= 4 ? items : [...items, card.name]
+                            );
+                            setCardQuery("");
+                          }}
+                          className="focus-ring flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm text-zinc-300 hover:bg-white/[0.06] hover:text-white"
+                        >
+                          <span>{card.name}</span>
+                          <span className="text-xs text-zinc-500">Lvl {card.level || "N/A"}</span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+                <div className="mt-3 flex min-h-8 flex-wrap gap-2">
+                  {requiredCards.map((name) => (
+                    <button
+                      key={name}
+                      type="button"
+                      onClick={() => setRequiredCards((items) => items.filter((item) => item !== name))}
+                      className="focus-ring inline-flex items-center gap-1 rounded-md border border-neon-pink/25 bg-neon-pink/10 px-2 py-1 text-xs font-bold text-white"
+                    >
+                      {name}
+                      <X className="h-3 w-3" />
+                    </button>
+                  ))}
+                  {!requiredCards.length ? <span className="text-xs text-zinc-500">Optional, max 4 cards.</span> : null}
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-white/10 bg-black/25 p-4">
+                <p className="text-sm font-black text-white">Counter deck input</p>
+                <textarea
+                  value={enemyDeck}
+                  onChange={(event) => setEnemyDeck(event.target.value)}
+                  placeholder="Paste enemy cards, one per line or comma-separated"
+                  className="focus-ring mt-3 min-h-28 w-full resize-y rounded-lg border border-white/10 bg-black/30 p-3 text-sm font-semibold text-white placeholder:text-zinc-600"
+                />
+                <p className="mt-2 text-xs leading-5 text-zinc-500">
+                  Counter picks use matchup rules plus your collection. Exact winrate counters need a connected battle
+                  dataset.
+                </p>
+              </div>
+            </div>
+          </div>
+
           <div className="mt-5 grid gap-4 xl:grid-cols-3">
             {suggestions.map((suggestion) => (
               <article key={suggestion.id} className="rounded-lg border border-white/10 bg-black/25 p-4">
@@ -79,10 +244,11 @@ export function AiDeckBuilder({ cards }: { cards: ClashCard[] }) {
                   <div className="rounded-lg bg-neon-pink/12 px-3 py-2 text-right">
                     <p className="text-xs text-zinc-400">Score</p>
                     <p className="text-2xl font-black text-white">{suggestion.score.toFixed(0)}</p>
+                    <p className="text-xs text-zinc-500">{suggestion.confidence.toFixed(0)}% confidence</p>
                   </div>
                 </div>
 
-                <div className="mt-4 grid grid-cols-[repeat(4,3.5rem)] justify-center gap-2">
+                <div className="mt-4 grid grid-cols-[repeat(4,4rem)] justify-center gap-2">
                   {suggestion.cards.map((card) => (
                     <CardIcon key={`${suggestion.id}-${card.id}-${card.name}`} card={card} />
                   ))}
@@ -109,7 +275,13 @@ export function AiDeckBuilder({ cards }: { cards: ClashCard[] }) {
                 </div>
 
                 {suggestion.warnings.length ? (
-                  <p className="mt-3 text-xs leading-5 text-neon-amber">{suggestion.warnings[0]}</p>
+                  <div className="mt-3 grid gap-1">
+                    {suggestion.warnings.slice(0, 2).map((warning) => (
+                      <p key={warning} className="text-xs leading-5 text-neon-amber">
+                        {warning}
+                      </p>
+                    ))}
+                  </div>
                 ) : null}
 
                 <Button
@@ -135,5 +307,38 @@ export function AiDeckBuilder({ cards }: { cards: ClashCard[] }) {
         </div>
       </div>
     </Panel>
+  );
+}
+
+function Toggle({
+  label,
+  checked,
+  onChange
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => onChange(!checked)}
+      className="focus-ring flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2 text-left transition hover:bg-white/[0.07]"
+    >
+      <span className="text-sm font-semibold text-zinc-300">{label}</span>
+      <span
+        className={cn(
+          "grid h-5 w-9 place-items-center rounded-full border transition",
+          checked ? "border-neon-pink bg-neon-pink/25" : "border-white/15 bg-black/40"
+        )}
+      >
+        <span
+          className={cn(
+            "h-3 w-3 rounded-full bg-white transition",
+            checked ? "translate-x-2.5" : "-translate-x-2.5 bg-zinc-500"
+          )}
+        />
+      </span>
+    </button>
   );
 }

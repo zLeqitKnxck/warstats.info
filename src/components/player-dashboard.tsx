@@ -3,6 +3,7 @@
 import { useState } from "react";
 import {
   Activity,
+  Award,
   BadgeCheck,
   BarChart3,
   BrainCircuit,
@@ -11,7 +12,9 @@ import {
   History,
   Layers3,
   Shield,
+  Star,
   Swords,
+  Target,
   Trophy,
   Users
 } from "lucide-react";
@@ -84,10 +87,10 @@ export function PlayerDashboard({
         {active === "overview" ? <OverviewTab player={player} analytics={analytics} battlelog={battlelog} /> : null}
         {active === "war" ? <WarTab analytics={analytics} /> : null}
         {active === "history" ? <BattleHistory battles={battlelog} /> : null}
-        {active === "decks" ? <DecksTab analytics={analytics} player={player} /> : null}
+        {active === "decks" ? <DecksTab analytics={analytics} /> : null}
         {active === "builder" ? <BuilderTab analytics={analytics} player={player} /> : null}
         {active === "cards" ? <CardsTab player={player} /> : null}
-        {active === "badges" ? <BadgesTab player={player} /> : null}
+        {active === "badges" ? <EnhancedBadgesTab player={player} /> : null}
         {active === "clan" ? <ClanTab player={player} /> : null}
         {active === "raw" ? (
           <ApiTransparency
@@ -190,7 +193,7 @@ function OverviewTab({
           <p className="mt-1 text-sm text-zinc-400">
             Favourite card: {player.currentFavouriteCard?.name || "Not exposed by API"}
           </p>
-          <div className="mt-4 grid grid-cols-[repeat(4,3.5rem)] justify-center gap-2">
+          <div className="mt-4 grid grid-cols-[repeat(4,4rem)] justify-center gap-2">
             {(player.currentDeck || []).slice(0, 8).map((card) => (
               <CardIcon key={`${card.id}-${card.name}`} card={card} />
             ))}
@@ -306,17 +309,13 @@ function WarTab({ analytics }: { analytics: PlayerAnalytics }) {
   );
 }
 
-function DecksTab({ analytics, player }: { analytics: PlayerAnalytics; player: Player }) {
-  const builderCards = [...(player.cards || []), ...(player.currentDeck || []), ...analytics.decks.flatMap((deck) => deck.cards)];
+function DecksTab({ analytics }: { analytics: PlayerAnalytics }) {
   return (
-    <div className="grid gap-6">
-      <AiDeckBuilder cards={builderCards} />
-      <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
-        {analytics.decks.map((deck, index) => (
-          <DeckCard key={deck.key} deck={deck} title={index === 0 ? "Current / recent deck" : undefined} />
-        ))}
-        {!analytics.decks.length ? <EmptyState text="No deck data is available from the battlelog." /> : null}
-      </div>
+    <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
+      {analytics.decks.map((deck, index) => (
+        <DeckCard key={deck.key} deck={deck} title={index === 0 ? "Current / recent deck" : undefined} />
+      ))}
+      {!analytics.decks.length ? <EmptyState text="No deck data is available from the battlelog." /> : null}
     </div>
   );
 }
@@ -348,6 +347,104 @@ function CardsTab({ player }: { player: Player }) {
   );
 }
 
+function EnhancedBadgesTab({ player }: { player: Player }) {
+  const badges = player.badges || [];
+  const achievements = player.achievements || [];
+  return (
+    <div className="grid gap-6">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <MetricCard label="Badges" value={badges.length} tone="pink" icon={<BadgeCheck className="h-5 w-5" />} />
+        <MetricCard
+          label="Badge Levels"
+          value={badges.reduce((sum, badge) => sum + (badge.level || 0), 0)}
+          tone="cyan"
+          icon={<Award className="h-5 w-5" />}
+        />
+        <MetricCard
+          label="Achievement Stars"
+          value={achievements.reduce((sum, achievement) => sum + (achievement.stars || 0), 0)}
+          tone="amber"
+          icon={<Star className="h-5 w-5" />}
+        />
+        <MetricCard
+          label="Completed"
+          value={achievements.filter((achievement) => achievement.target && achievement.value === achievement.target).length}
+          tone="lime"
+          icon={<Target className="h-5 w-5" />}
+        />
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Panel className="p-5">
+          <h2 className="text-xl font-black text-white">Badge Progress</h2>
+          <div className="mt-4 grid gap-3">
+            {badges.map((badge, index) => {
+              const progress = badge.target ? Math.min(((badge.progress || 0) / badge.target) * 100, 100) : 0;
+              return (
+                <div key={badge.name} className="rounded-lg border border-white/10 bg-white/[0.04] p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <span className="grid h-11 w-11 place-items-center rounded-lg border border-neon-pink/25 bg-neon-pink/10 text-neon-pink">
+                        {index % 2 === 0 ? <BadgeCheck className="h-5 w-5" /> : <Award className="h-5 w-5" />}
+                      </span>
+                      <div>
+                        <p className="font-black text-white">{badge.name}</p>
+                        <p className="text-sm text-zinc-400">Level {badge.level || "N/A"}</p>
+                      </div>
+                    </div>
+                    <span className="rounded-md bg-white/[0.06] px-2 py-1 text-xs font-black text-zinc-300">
+                      {progress.toFixed(0)}%
+                    </span>
+                  </div>
+                  <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/[0.06]">
+                    <div className="h-full rounded-full bg-neon-pink" style={{ width: `${progress}%` }} />
+                  </div>
+                  <p className="mt-2 text-xs text-zinc-500">
+                    {formatNumber(badge.progress || 0)} / {badge.target ? formatNumber(badge.target) : "unknown"}
+                  </p>
+                </div>
+              );
+            })}
+            {!badges.length ? <EmptyState text="Badge data is not available from the API." /> : null}
+          </div>
+        </Panel>
+
+        <Panel className="p-5">
+          <h2 className="text-xl font-black text-white">Achievements</h2>
+          <div className="mt-4 grid gap-3">
+            {achievements.map((achievement) => {
+              const progress = achievement.target ? Math.min(((achievement.value || 0) / achievement.target) * 100, 100) : 0;
+              return (
+                <div key={achievement.name} className="rounded-lg border border-white/10 bg-white/[0.04] p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="font-black text-white">{achievement.name}</p>
+                      <p className="mt-1 text-sm text-zinc-400">{achievement.info || "Official achievement progress"}</p>
+                    </div>
+                    <div className="flex gap-1 text-neon-amber">
+                      {Array.from({ length: Math.max(achievement.stars || 0, 1) }).map((_, index) => (
+                        <Star key={index} className="h-4 w-4 fill-current" />
+                      ))}
+                    </div>
+                  </div>
+                  <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/[0.06]">
+                    <div className="h-full rounded-full bg-neon-cyan" style={{ width: `${progress}%` }} />
+                  </div>
+                  <p className="mt-2 text-xs text-zinc-500">
+                    {formatNumber(achievement.value || 0)} / {formatNumber(achievement.target || 0)}
+                  </p>
+                </div>
+              );
+            })}
+            {!achievements.length ? <EmptyState text="Achievement data is not available from the API." /> : null}
+          </div>
+        </Panel>
+      </div>
+    </div>
+  );
+}
+
+/*
 function BadgesTab({ player }: { player: Player }) {
   return (
     <div className="grid gap-4 lg:grid-cols-2">
@@ -380,6 +477,7 @@ function BadgesTab({ player }: { player: Player }) {
     </div>
   );
 }
+*/
 
 function ClanTab({ player }: { player: Player }) {
   if (!player.clan) return <EmptyState text="The player is not in a clan, or clan data is not exposed." />;

@@ -354,27 +354,64 @@ export async function getRankingBundle(): Promise<RankingBundle> {
     };
   }
 
-  const [players, clans, locations] = await Promise.all([
+  const [players, clans, locations] = await Promise.allSettled([
     withCache("rankings:players:global", ttl.rankings, () =>
-      apiGet<{ items?: Player[] }>("/locations/57000000/rankings/players")
+      apiGet<{ items?: Player[] }>("/locations/global/rankings/players")
     ),
     withCache("rankings:clans:global", ttl.rankings, () =>
-      apiGet<{ items?: Clan[] }>("/locations/57000000/rankings/clans")
+      apiGet<{ items?: Clan[] }>("/locations/global/rankings/clans")
     ),
     withCache("locations:all", ttl.cards, () =>
       apiGet<{ items?: RankingBundle["locations"] }>("/locations")
     )
   ]);
 
+  const authError = [players, clans, locations]
+    .filter((result): result is PromiseRejectedResult => result.status === "rejected")
+    .map((result) => result.reason)
+    .find(
+      (reason) =>
+        reason instanceof ClashApiError &&
+        ["MISSING_TOKEN", "INVALID_TOKEN", "IP_NOT_ALLOWED", "RATE_LIMITED"].includes(reason.code)
+    );
+  if (authError) throw authError;
+
+  const limitations = ["Rankings depend on leaderboard endpoints exposed by the official API."];
+  if (players.status === "rejected") {
+    limitations.push("Global player rankings are unavailable from the API right now.");
+  }
+  if (clans.status === "rejected") {
+    limitations.push("Global clan rankings are unavailable from the API right now.");
+  }
+  if (locations.status === "rejected") {
+    limitations.push("Location list is unavailable from the API right now.");
+  }
+
   return {
-    players: players.data.items || [],
-    clans: clans.data.items || [],
-    locations: locations.data.items || [],
+    players: players.status === "fulfilled" ? players.value.data.items || [] : [],
+    clans: clans.status === "fulfilled" ? clans.value.data.items || [] : [],
+    locations: locations.status === "fulfilled" ? locations.value.data.items || [] : [],
     meta: {
       source: "official-api",
-      cache: players.cache === "hit" && clans.cache === "hit" && locations.cache === "hit" ? "hit" : "miss",
-      refreshedAt: [players.refreshedAt, clans.refreshedAt, locations.refreshedAt].sort().at(-1)!,
-      limitations: ["Rankings depend on locations exposed by the official API."]
+      cache:
+        players.status === "fulfilled" &&
+        clans.status === "fulfilled" &&
+        locations.status === "fulfilled" &&
+        players.value.cache === "hit" &&
+        clans.value.cache === "hit" &&
+        locations.value.cache === "hit"
+          ? "hit"
+          : "miss",
+      refreshedAt:
+        [
+          players.status === "fulfilled" ? players.value.refreshedAt : null,
+          clans.status === "fulfilled" ? clans.value.refreshedAt : null,
+          locations.status === "fulfilled" ? locations.value.refreshedAt : null
+        ]
+          .filter(Boolean)
+          .sort()
+          .at(-1) || new Date().toISOString(),
+      limitations
     }
   };
 }

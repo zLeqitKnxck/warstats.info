@@ -35,7 +35,7 @@ export function DeckCard({ deck, title }: { deck: DeckInsight; title?: string })
           <p className="text-xl font-black text-white">{deck.qualityScore.toFixed(0)}</p>
         </div>
       </div>
-      <div className="mt-4 grid grid-cols-[repeat(4,3.5rem)] justify-center gap-2">
+      <div className="mt-4 grid grid-cols-[repeat(4,4rem)] justify-center gap-2">
         {deck.cards.slice(0, 8).map((card) => (
           <CardIcon key={`${deck.key}-${card.id}-${card.name}`} card={card} />
         ))}

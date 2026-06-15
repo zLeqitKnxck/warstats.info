@@ -1,11 +1,12 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { GitCompare, Loader2, Search } from "lucide-react";
+import { Activity, Crown, GitCompare, Loader2, Search, Shield, Trophy, Users } from "lucide-react";
 
 import { MetricCard } from "@/components/metric-card";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/ui/panel";
+import { buildClanAnalytics } from "@/lib/analytics/clan";
 import { buildPlayerAnalytics } from "@/lib/analytics/player";
 import type { ClanBundle, PlayerBundle } from "@/lib/clash/types";
 import { normalizeTag, validateTag } from "@/lib/clash/tags";
@@ -126,30 +127,87 @@ function PlayerCompareCard({ bundle }: { bundle: PlayerBundle }) {
   const analytics = buildPlayerAnalytics(bundle.player, bundle.battlelog);
   return (
     <Panel className="p-5">
-      <h2 className="text-2xl font-black text-white">{bundle.player.name}</h2>
-      <p className="mt-1 text-sm text-zinc-400">{bundle.player.tag}</p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-black text-white">{bundle.player.name}</h2>
+          <p className="mt-1 text-sm text-zinc-400">{bundle.player.tag}</p>
+        </div>
+        <span className="rounded-lg bg-neon-pink/10 px-3 py-2 text-right">
+          <span className="block text-xs font-semibold uppercase tracking-[0.14em] text-zinc-500">War Impact</span>
+          <span className="text-2xl font-black text-white">{analytics.war.warImpactScore.toFixed(0)}</span>
+        </span>
+      </div>
       <div className="mt-5 grid gap-3 sm:grid-cols-2">
-        <MetricCard label="Trophies" value={formatNumber(bundle.player.trophies)} />
-        <MetricCard label="Winrate" value={formatPercent(analytics.globalWinrate, 1)} tone="lime" />
+        <MetricCard label="Trophies" value={formatNumber(bundle.player.trophies)} icon={<Trophy className="h-5 w-5" />} />
+        <MetricCard label="Winrate" value={formatPercent(analytics.globalWinrate, 1)} tone="lime" icon={<Activity className="h-5 w-5" />} />
         <MetricCard label="War Impact" value={analytics.war.warImpactScore.toFixed(0)} tone="pink" />
         <MetricCard label="Decks Seen" value={analytics.decks.length} tone="cyan" />
+        <MetricCard label="CW Reliability" value={analytics.war.reliabilityScore.toFixed(0)} tone="amber" />
+        <MetricCard label="Participation" value={formatPercent(analytics.war.participationIndex, 0)} tone="neutral" />
       </div>
+      <div className="mt-5 rounded-lg border border-white/10 bg-white/[0.04] p-4">
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">Recent War Form</p>
+        <p className="mt-2 text-lg font-black text-white">{analytics.war.recentWarForm}</p>
+      </div>
+      {analytics.war.bestDecks[0] ? (
+        <div className="mt-4 rounded-lg border border-white/10 bg-white/[0.04] p-4">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">Best API-visible deck</p>
+          <p className="mt-2 text-sm text-zinc-300">
+            {analytics.war.bestDecks[0].battles} battles, {formatPercent(analytics.war.bestDecks[0].winrate, 1)} winrate
+          </p>
+        </div>
+      ) : null}
     </Panel>
   );
 }
 
 function ClanCompareCard({ bundle }: { bundle: ClanBundle }) {
-  const participants = bundle.currentRiverRace?.clan?.participants || [];
-  const fame = participants.reduce((sum, item) => sum + (item.fame || 0), 0);
+  const analytics = buildClanAnalytics(bundle.clan, bundle.currentRiverRace, bundle.riverRaceLog);
   return (
     <Panel className="p-5">
-      <h2 className="text-2xl font-black text-white">{bundle.clan.name}</h2>
-      <p className="mt-1 text-sm text-zinc-400">{bundle.clan.tag}</p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-black text-white">{bundle.clan.name}</h2>
+          <p className="mt-1 text-sm text-zinc-400">{bundle.clan.tag}</p>
+        </div>
+        <span className="rounded-lg bg-neon-cyan/10 px-3 py-2 text-right">
+          <span className="block text-xs font-semibold uppercase tracking-[0.14em] text-zinc-500">Clan Health</span>
+          <span className="text-2xl font-black text-white">{analytics.clanHealthScore.toFixed(0)}</span>
+        </span>
+      </div>
       <div className="mt-5 grid gap-3 sm:grid-cols-2">
-        <MetricCard label="Clan Score" value={formatNumber(bundle.clan.clanScore)} />
-        <MetricCard label="War Trophies" value={formatNumber(bundle.clan.clanWarTrophies)} tone="cyan" />
-        <MetricCard label="Current Fame" value={formatNumber(fame)} tone="pink" />
-        <MetricCard label="Members" value={bundle.clan.members || 0} tone="lime" />
+        <MetricCard label="Clan Score" value={formatNumber(bundle.clan.clanScore)} icon={<Crown className="h-5 w-5" />} />
+        <MetricCard label="War Trophies" value={formatNumber(bundle.clan.clanWarTrophies)} tone="cyan" icon={<Shield className="h-5 w-5" />} />
+        <MetricCard label="Current Fame" value={formatNumber(analytics.totalFame)} tone="pink" />
+        <MetricCard label="Members" value={bundle.clan.members || 0} tone="lime" icon={<Users className="h-5 w-5" />} />
+        <MetricCard label="Participation" value={formatPercent(analytics.participationRate, 0)} tone="amber" />
+        <MetricCard label="Avg Contribution" value={formatNumber(analytics.avgContribution)} tone="neutral" />
+      </div>
+      <div className="mt-5 grid gap-4">
+        <div className="rounded-lg border border-white/10 bg-white/[0.04] p-4">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">CW Insights</p>
+          <ul className="mt-3 space-y-2 text-sm leading-6 text-zinc-400">
+            {analytics.insights.map((insight) => (
+              <li key={insight}>{insight}</li>
+            ))}
+          </ul>
+        </div>
+        <div className="rounded-lg border border-white/10 bg-white/[0.04] p-4">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">Top Member Contributions</p>
+          <div className="mt-3 grid gap-2">
+            {analytics.topPerformers.slice(0, 5).map((member, index) => (
+              <div key={member.tag || member.name || index} className="grid grid-cols-[2rem_1fr_auto] items-center gap-3 rounded-md bg-black/20 px-3 py-2">
+                <span className="font-black text-neon-pink">#{index + 1}</span>
+                <span className="min-w-0">
+                  <span className="block truncate font-bold text-white">{member.name || member.tag || "Unknown member"}</span>
+                  <span className="text-xs text-zinc-500">{formatNumber(member.repairPoints || 0)} repair</span>
+                </span>
+                <span className="font-black text-white">{formatNumber(member.fame || 0)}</span>
+              </div>
+            ))}
+            {!analytics.topPerformers.length ? <p className="text-sm text-zinc-500">No current river-race members exposed.</p> : null}
+          </div>
+        </div>
       </div>
     </Panel>
   );
