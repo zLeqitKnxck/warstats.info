@@ -122,7 +122,7 @@ export const landingPages: LandingPage[] = [
       {
         title: "Current tools",
         body: [
-          "Use player lookup, clan lookup, compare pages, rankings and deck copy actions.",
+          "Use player lookup, clan lookup, compare pages, rankings, AI deck builder suggestions and deck copy actions.",
           "Favorites and recent searches are saved locally in the browser only."
         ]
       },

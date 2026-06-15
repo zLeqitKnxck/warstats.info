@@ -5,6 +5,7 @@ import {
   Activity,
   BadgeCheck,
   BarChart3,
+  BrainCircuit,
   Crown,
   Database,
   History,
@@ -15,6 +16,7 @@ import {
   Users
 } from "lucide-react";
 
+import { AiDeckBuilder } from "@/components/ai-deck-builder";
 import { ApiTransparency } from "@/components/api-transparency";
 import { BattleHistory } from "@/components/battle-history";
 import { CardIcon } from "@/components/card-icon";
@@ -33,6 +35,7 @@ const tabs = [
   { id: "war", label: "CW Stats", icon: Shield },
   { id: "history", label: "Battle History", icon: History },
   { id: "decks", label: "Decks", icon: Layers3 },
+  { id: "builder", label: "AI Builder", icon: BrainCircuit },
   { id: "cards", label: "Cards", icon: Swords },
   { id: "badges", label: "Badges", icon: BadgeCheck },
   { id: "clan", label: "Clan", icon: Users },
@@ -81,7 +84,8 @@ export function PlayerDashboard({
         {active === "overview" ? <OverviewTab player={player} analytics={analytics} battlelog={battlelog} /> : null}
         {active === "war" ? <WarTab analytics={analytics} /> : null}
         {active === "history" ? <BattleHistory battles={battlelog} /> : null}
-        {active === "decks" ? <DecksTab analytics={analytics} /> : null}
+        {active === "decks" ? <DecksTab analytics={analytics} player={player} /> : null}
+        {active === "builder" ? <BuilderTab analytics={analytics} player={player} /> : null}
         {active === "cards" ? <CardsTab player={player} /> : null}
         {active === "badges" ? <BadgesTab player={player} /> : null}
         {active === "clan" ? <ClanTab player={player} /> : null}
@@ -186,7 +190,7 @@ function OverviewTab({
           <p className="mt-1 text-sm text-zinc-400">
             Favourite card: {player.currentFavouriteCard?.name || "Not exposed by API"}
           </p>
-          <div className="mt-4 grid grid-cols-4 justify-items-center gap-2">
+          <div className="mt-4 grid grid-cols-[repeat(4,3.5rem)] justify-center gap-2">
             {(player.currentDeck || []).slice(0, 8).map((card) => (
               <CardIcon key={`${card.id}-${card.name}`} card={card} />
             ))}
@@ -302,25 +306,37 @@ function WarTab({ analytics }: { analytics: PlayerAnalytics }) {
   );
 }
 
-function DecksTab({ analytics }: { analytics: PlayerAnalytics }) {
+function DecksTab({ analytics, player }: { analytics: PlayerAnalytics; player: Player }) {
+  const builderCards = [...(player.cards || []), ...(player.currentDeck || []), ...analytics.decks.flatMap((deck) => deck.cards)];
   return (
-    <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
-      {analytics.decks.map((deck, index) => (
-        <DeckCard key={deck.key} deck={deck} title={index === 0 ? "Current / recent deck" : undefined} />
-      ))}
-      {!analytics.decks.length ? <EmptyState text="No deck data is available from the battlelog." /> : null}
+    <div className="grid gap-6">
+      <AiDeckBuilder cards={builderCards} />
+      <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
+        {analytics.decks.map((deck, index) => (
+          <DeckCard key={deck.key} deck={deck} title={index === 0 ? "Current / recent deck" : undefined} />
+        ))}
+        {!analytics.decks.length ? <EmptyState text="No deck data is available from the battlelog." /> : null}
+      </div>
     </div>
   );
+}
+
+function BuilderTab({ analytics, player }: { analytics: PlayerAnalytics; player: Player }) {
+  const builderCards = [...(player.cards || []), ...(player.currentDeck || []), ...analytics.decks.flatMap((deck) => deck.cards)];
+  return <AiDeckBuilder cards={builderCards} />;
 }
 
 function CardsTab({ player }: { player: Player }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {(player.cards || []).map((card) => (
-        <div key={`${card.id}-${card.name}`} className="flex items-center gap-3 rounded-lg border border-white/10 bg-white/[0.04] p-3">
+        <div
+          key={`${card.id}-${card.name}`}
+          className="grid min-h-36 justify-items-center rounded-lg border border-white/10 bg-white/[0.04] p-4 text-center transition hover:border-neon-pink/40 hover:bg-white/[0.065]"
+        >
           <CardIcon card={card} />
           <div>
-            <p className="font-black text-white">{card.name}</p>
+            <p className="mt-3 text-base font-black text-white">{card.name}</p>
             <p className="text-sm text-zinc-400">
               Level {card.level || "N/A"} · {card.rarity || "unknown"}
             </p>

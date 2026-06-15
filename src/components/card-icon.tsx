@@ -6,7 +6,7 @@ export function CardIcon({ card, compact = false }: { card: ClashCard; compact?:
   return (
     <div
       className={cn(
-        "relative mx-auto grid shrink-0 place-items-center overflow-hidden rounded-md border border-white/10 bg-gradient-to-br from-white/[0.1] to-white/[0.03]",
+        "relative grid shrink-0 place-items-center overflow-hidden rounded-md border border-white/10 bg-gradient-to-br from-white/[0.1] to-white/[0.03]",
         compact ? "h-12 w-10" : "h-16 w-14"
       )}
       title={card.name}
