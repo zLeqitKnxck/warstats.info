@@ -106,7 +106,7 @@ export const landingPages: LandingPage[] = [
       {
         title: "Leader-friendly signals",
         body: [
-          "The clan dashboard highlights MVP candidates, participation rate, inactive members and contribution distribution.",
+          "The clan dashboard highlights MVP candidates, participation rate, race-data coverage and contribution distribution.",
           "Insight boxes summarize what appears strong or weak based on currently available API fields."
         ]
       }
@@ -154,7 +154,8 @@ export const landingPages: LandingPage[] = [
     slug: "privacy",
     eyebrow: "Legal",
     title: "Privacy Policy",
-    description: "Privacy template for launch, including API usage, local storage, analytics and future ads.",
+    description:
+      "Privacy template for launch, including API usage, local storage, analytics and future ads.",
     sections: [
       {
         title: "Data we process",

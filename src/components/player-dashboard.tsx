@@ -661,10 +661,22 @@ function ClanTab({ player }: { player: Player }) {
             />
             <MetricCard
               label="Participation"
-              value={formatPercent(analytics.participationRate, 0)}
+              value={
+                analytics.participationRate === null
+                  ? "Needs race data"
+                  : formatPercent(analytics.participationRate, 0)
+              }
               tone="lime"
             />
-            <MetricCard label="Race Rank" value={current?.rank || "N/A"} tone="amber" />
+            <MetricCard
+              label="Race Rank"
+              value={
+                analytics.raceRank
+                  ? `Rank ${analytics.raceRank.rank}/${analytics.raceRank.total}`
+                  : "Unavailable"
+              }
+              tone="amber"
+            />
           </div>
 
           <div className="grid gap-6 xl:grid-cols-[0.9fr_1.1fr]">
@@ -672,7 +684,7 @@ function ClanTab({ player }: { player: Player }) {
               <h3 className="text-xl font-black text-white">Current Clan War</h3>
               <div className="mt-4 grid gap-3">
                 <Availability
-                  label="Participants"
+                  label="Current-member race rows"
                   value={`${analytics.participants.length} visible`}
                   status={analytics.participants.length ? "available" : "limited"}
                 />
@@ -707,7 +719,7 @@ function ClanTab({ player }: { player: Player }) {
                       </span>
                     </span>
                     <span className="font-black text-white">
-                      {formatNumber((participant.fame || 0) + (participant.repairPoints || 0))}
+                      {formatNumber(participant.warContribution)}
                     </span>
                   </div>
                 ))}
