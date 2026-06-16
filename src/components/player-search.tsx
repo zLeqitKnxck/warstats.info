@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { Crown, Search, Shield, Sparkles, Users } from "lucide-react";
+import { Crown, Search, Shield, Sparkles, Users, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
@@ -9,13 +9,16 @@ import { encodeTagForRoute, normalizeTag, validateTag } from "@/lib/clash/tags";
 import { cn } from "@/lib/utils";
 
 type Mode = "player" | "clan";
-type PlayerSuggestion = {
+type SearchSuggestion = {
+  type: Mode;
   tag: string;
   name: string;
   expLevel?: number;
   trophies?: number;
+  members?: number;
+  location?: string;
   clan?: { tag: string; name: string };
-  source: "local" | "configured-index" | "mock";
+  source: string;
 };
 
 export function PlayerSearch({
@@ -32,8 +35,9 @@ export function PlayerSearch({
   const [tag, setTag] = useState("");
   const [recent, setRecent] = useState<string[]>([]);
   const [error, setError] = useState("");
-  const [suggestions, setSuggestions] = useState<PlayerSuggestion[]>([]);
+  const [suggestions, setSuggestions] = useState<SearchSuggestion[]>([]);
   const [searchMessage, setSearchMessage] = useState("");
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     const stored = localStorage.getItem("warstats-recent-tags");
@@ -42,25 +46,43 @@ export function PlayerSearch({
 
   useEffect(() => {
     const query = tag.trim();
-    if (mode !== "player" || query.length < 2 || validateTag(normalizeTag(query))) {
+    const isTag = validateTag(normalizeTag(query));
+    const minLength = mode === "player" ? 2 : 3;
+
+    if (query.length < minLength || isTag) {
       setSuggestions([]);
       setSearchMessage("");
+      setLoading(false);
       return;
     }
 
     const controller = new AbortController();
     const timeout = setTimeout(() => {
-      fetch(`/api/search/players?q=${encodeURIComponent(query)}`, { signal: controller.signal })
+      setLoading(true);
+      fetch(
+        `/api/search/${mode === "player" ? "players" : "clans"}?q=${encodeURIComponent(query)}`,
+        {
+          signal: controller.signal
+        }
+      )
         .then((response) => response.json())
         .then((payload) => {
-          setSuggestions(Array.isArray(payload.suggestions) ? payload.suggestions : []);
+          const rows = Array.isArray(payload.suggestions) ? payload.suggestions : [];
+          setSuggestions(
+            rows.map((item: SearchSuggestion) => ({ ...item, type: item.type || mode }))
+          );
           setSearchMessage(payload.message || "");
         })
         .catch(() => {
           if (!controller.signal.aborted) {
             setSuggestions([]);
-            setSearchMessage("Player-name suggestions are unavailable right now.");
+            setSearchMessage(
+              `${mode === "player" ? "Player" : "Clan"} search is unavailable right now.`
+            );
           }
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setLoading(false);
         });
     }, 180);
 
@@ -82,10 +104,14 @@ export function PlayerSearch({
     event.preventDefault();
     const normalized = normalizeTag(tag);
     if (!validateTag(normalized)) {
+      if (suggestions.length === 1) {
+        rememberAndOpen(suggestions[0].tag, suggestions[0].type);
+        return;
+      }
       setError(
         mode === "player"
           ? "Choose a suggested player or use a valid tag with characters 0289CGJLPQRUVY."
-          : "Use a valid clan tag with characters 0289CGJLPQRUVY."
+          : "Choose a suggested clan or use a valid clan tag with characters 0289CGJLPQRUVY."
       );
       return;
     }
@@ -102,26 +128,24 @@ export function PlayerSearch({
     >
       <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
         <div className="grid h-11 grid-cols-2 rounded-lg bg-white/[0.05] p-1 sm:w-52">
-          <button
-            type="button"
-            className={cn(
-              "focus-ring rounded-md text-sm font-bold transition",
-              mode === "player" ? "bg-neon-pink text-white" : "text-zinc-400 hover:text-white"
-            )}
-            onClick={() => setMode("player")}
-          >
-            Player
-          </button>
-          <button
-            type="button"
-            className={cn(
-              "focus-ring rounded-md text-sm font-bold transition",
-              mode === "clan" ? "bg-neon-pink text-white" : "text-zinc-400 hover:text-white"
-            )}
-            onClick={() => setMode("clan")}
-          >
-            Clan
-          </button>
+          {(["player", "clan"] as const).map((item) => (
+            <button
+              key={item}
+              type="button"
+              className={cn(
+                "focus-ring rounded-md text-sm font-bold capitalize transition",
+                mode === item ? "bg-neon-pink text-white" : "text-zinc-400 hover:text-white"
+              )}
+              onClick={() => {
+                setMode(item);
+                setError("");
+                setSuggestions([]);
+                setSearchMessage("");
+              }}
+            >
+              {item}
+            </button>
+          ))}
         </div>
         <label className="sr-only" htmlFor="tag-search">
           Player or clan tag
@@ -135,27 +159,50 @@ export function PlayerSearch({
               setTag(event.target.value);
               setError("");
             }}
-            placeholder="Paste tag, e.g. #2PP"
-            className="focus-ring h-11 w-full rounded-lg border border-white/10 bg-black/30 pl-10 pr-3 text-sm font-semibold text-white placeholder:text-zinc-600"
+            placeholder={
+              mode === "player" ? "Paste tag or type player name" : "Paste tag or type clan name"
+            }
+            className="focus-ring h-11 w-full rounded-lg border border-white/10 bg-black/30 pl-10 pr-10 text-sm font-semibold text-white placeholder:text-zinc-600"
           />
-          {suggestions.length || searchMessage ? (
+          {tag ? (
+            <button
+              type="button"
+              onClick={() => {
+                setTag("");
+                setSuggestions([]);
+                setSearchMessage("");
+                setError("");
+              }}
+              className="focus-ring absolute right-2 top-2 grid h-7 w-7 place-items-center rounded-md text-zinc-500 transition hover:bg-white/[0.06] hover:text-white"
+              aria-label="Clear search"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          ) : null}
+          {loading || suggestions.length || searchMessage ? (
             <div className="absolute z-40 mt-2 w-full overflow-hidden rounded-lg border border-white/10 bg-zinc-950 shadow-panel">
+              {loading ? (
+                <p className="px-3 py-3 text-sm font-semibold text-zinc-400">Searching...</p>
+              ) : null}
               {suggestions.map((suggestion, index) => {
-                const Icon = index % 3 === 0 ? Crown : index % 3 === 1 ? Shield : Sparkles;
+                const Icon =
+                  suggestion.type === "clan" ? Shield : index % 2 === 0 ? Crown : Sparkles;
                 return (
                   <button
-                    key={suggestion.tag}
+                    key={`${suggestion.type}-${suggestion.tag}`}
                     type="button"
-                    onClick={() => rememberAndOpen(suggestion.tag, "player")}
+                    onClick={() => rememberAndOpen(suggestion.tag, suggestion.type)}
                     className="focus-ring grid w-full grid-cols-[2.25rem_1fr_auto] items-center gap-3 px-3 py-3 text-left transition hover:bg-white/[0.06]"
                   >
                     <span className="grid h-9 w-9 place-items-center rounded-lg border border-neon-pink/20 bg-neon-pink/10 text-neon-pink">
                       <Icon className="h-4 w-4" />
                     </span>
                     <span className="min-w-0">
-                      <span className="block truncate text-sm font-black text-white">{suggestion.name}</span>
+                      <span className="block truncate text-sm font-black text-white">
+                        {suggestion.name}
+                      </span>
                       <span className="block truncate text-xs text-zinc-500">
-                        Lvl {suggestion.expLevel || "N/A"} - {suggestion.clan?.name || "No clan"}
+                        {suggestionSubtitle(suggestion)}
                       </span>
                     </span>
                     <span className="text-xs font-black text-neon-cyan">{suggestion.tag}</span>
@@ -163,14 +210,16 @@ export function PlayerSearch({
                 );
               })}
               {searchMessage ? (
-                <p className="border-t border-white/10 px-3 py-2 text-xs leading-5 text-zinc-500">{searchMessage}</p>
+                <p className="border-t border-white/10 px-3 py-2 text-xs leading-5 text-zinc-500">
+                  {searchMessage}
+                </p>
               ) : null}
             </div>
           ) : null}
         </div>
         <Button variant="primary" className="h-11 sm:w-36">
           <Users className="h-4 w-4" />
-          Analyze
+          Search
         </Button>
       </form>
       {error ? <p className="px-2 pt-2 text-xs text-red-300">{error}</p> : null}
@@ -190,4 +239,11 @@ export function PlayerSearch({
       ) : null}
     </div>
   );
+}
+
+function suggestionSubtitle(suggestion: SearchSuggestion) {
+  if (suggestion.type === "clan") {
+    return `${suggestion.members ?? "N/A"} members - ${suggestion.location || "Unknown region"}`;
+  }
+  return `Lvl ${suggestion.expLevel || "N/A"} - ${suggestion.clan?.name || "No clan"}`;
 }

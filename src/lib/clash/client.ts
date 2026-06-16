@@ -1,6 +1,12 @@
 import { z } from "zod";
 
 import { withCache } from "@/lib/cache";
+import {
+  normalizeBattlelogCardData,
+  normalizeCards,
+  normalizePlayerCardData
+} from "@/lib/clash/cards";
+import { attachRankingMovement } from "@/lib/rankings-history";
 import { encodeTagForApi, validateTag } from "./tags";
 import type {
   BattleLogEntry,
@@ -13,7 +19,14 @@ import type {
   RankingBundle,
   RiverRace
 } from "./types";
-import { mockBattlelog, mockCards, mockClan, mockPlayer, mockRiverRace, mockWarLog } from "./mock-data";
+import {
+  mockBattlelog,
+  mockCards,
+  mockClan,
+  mockPlayer,
+  mockRiverRace,
+  mockWarLog
+} from "./mock-data";
 
 export const defaultClashApiBaseUrl = "https://api.clashroyale.com/v1";
 
@@ -30,6 +43,12 @@ const ttl = {
   cards: 60 * 60 * 24,
   rankings: 60 * 15,
   wars: 60 * 3
+};
+
+type RankingSeason = {
+  id: string;
+  startTime?: string;
+  endTime?: string;
 };
 
 export class ClashApiError extends Error {
@@ -51,6 +70,7 @@ export type ClashApiErrorCode =
   | "RATE_LIMITED"
   | "INVALID_TAG"
   | "NOT_FOUND"
+  | "API_TIMEOUT"
   | "API_UNREACHABLE"
   | "API_ERROR";
 
@@ -62,7 +82,24 @@ function shouldUseMocks() {
   return process.env.USE_MOCKS === "true";
 }
 
-function classifyApiError(status: number, message: string, reason?: string): Pick<ClashApiError, "code" | "hint"> {
+function normalizeLocationId(input?: string | null) {
+  const value = (input || "global").trim().toLowerCase();
+  return value === "global" || /^\d+$/.test(value) ? value : "global";
+}
+
+function latestSeasonId(seasons: RankingSeason[] = []) {
+  return seasons
+    .map((season) => season.id)
+    .filter(Boolean)
+    .sort()
+    .at(-1);
+}
+
+function classifyApiError(
+  status: number,
+  message: string,
+  reason?: string
+): Pick<ClashApiError, "code" | "hint"> {
   const normalized = `${message} ${reason || ""}`.toLowerCase();
   if (status === 429) {
     return {
@@ -115,22 +152,37 @@ async function apiGet<T>(path: string): Promise<T> {
   let lastError: ClashApiError | null = null;
   for (let attempt = 0; attempt < 3; attempt += 1) {
     let res: Response;
+    const timeoutMs = Number(process.env.CLASH_API_TIMEOUT_MS || 9000);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
     try {
       res = await fetch(`${getClashApiBaseUrl()}${path}`, {
         headers: {
           Authorization: `Bearer ${token}`,
           Accept: "application/json"
         },
-        cache: "no-store"
+        cache: "no-store",
+        signal: controller.signal
       });
-    } catch {
-      throw new ClashApiError(
-        "The Clash Royale API is not reachable from this deployment.",
-        503,
-        "networkError",
-        "API_UNREACHABLE",
-        "Check CLASH_ROYALE_API_BASE_URL or the configured proxy."
+    } catch (error) {
+      clearTimeout(timeout);
+      const aborted = error instanceof Error && error.name === "AbortError";
+      lastError = new ClashApiError(
+        aborted
+          ? "The Clash Royale API request timed out."
+          : "The Clash Royale API is not reachable from this deployment.",
+        aborted ? 504 : 503,
+        aborted ? "timeout" : "networkError",
+        aborted ? "API_TIMEOUT" : "API_UNREACHABLE",
+        aborted
+          ? "Increase CLASH_API_TIMEOUT_MS or retry after the API responds faster."
+          : "Check CLASH_ROYALE_API_BASE_URL or the configured proxy."
       );
+      if (attempt === 2) throw lastError;
+      await new Promise((resolve) => setTimeout(resolve, Math.pow(2, attempt) * 350));
+      continue;
+    } finally {
+      clearTimeout(timeout);
     }
 
     if (res.ok) return (await res.json()) as T;
@@ -175,10 +227,14 @@ export async function getPlayerBundle(tagInput: string): Promise<PlayerBundle> {
   }
 
   if (shouldUseMocks()) {
+    const cards = normalizeCards(mockCards);
     return {
-      player: { ...mockPlayer, tag: `#${tagInput.replace(/^#/, "").toUpperCase()}` },
-      battlelog: mockBattlelog,
-      cards: mockCards,
+      player: normalizePlayerCardData(
+        { ...mockPlayer, tag: `#${tagInput.replace(/^#/, "").toUpperCase()}` },
+        cards
+      ),
+      battlelog: normalizeBattlelogCardData(mockBattlelog, cards),
+      cards,
       meta: {
         source: "mock",
         cache: "none",
@@ -199,18 +255,23 @@ export async function getPlayerBundle(tagInput: string): Promise<PlayerBundle> {
     ),
     getCardsLive()
   ]);
+  const cards = normalizeCards(cardsResult.data);
 
   return {
-    player: playerResult.data,
-    battlelog: battlelogResult.data,
-    cards: cardsResult.data,
+    player: normalizePlayerCardData(playerResult.data, cards),
+    battlelog: normalizeBattlelogCardData(battlelogResult.data, cards),
+    cards,
     meta: {
       source: "official-api",
       cache:
-        playerResult.cache === "hit" && battlelogResult.cache === "hit" && cardsResult.cache === "hit"
+        playerResult.cache === "hit" &&
+        battlelogResult.cache === "hit" &&
+        cardsResult.cache === "hit"
           ? "hit"
           : "miss",
-      refreshedAt: [playerResult.refreshedAt, battlelogResult.refreshedAt, cardsResult.refreshedAt].sort().at(-1)!,
+      refreshedAt: [playerResult.refreshedAt, battlelogResult.refreshedAt, cardsResult.refreshedAt]
+        .sort()
+        .at(-1)!,
       limitations: [
         "Battlelog contains only recent battles returned by the official API.",
         "Player war history before this app starts tracking cannot be reconstructed completely.",
@@ -282,6 +343,21 @@ export async function getClanBundle(tagInput: string): Promise<ClanBundle> {
   };
 }
 
+export async function searchClansByName(query: string): Promise<Clan[]> {
+  const name = query.trim();
+  if (name.length < 3) return [];
+
+  if (shouldUseMocks()) {
+    const normalized = name.toLowerCase();
+    return [mockClan].filter((clan) => clan.name.toLowerCase().includes(normalized));
+  }
+
+  const result = await withCache(`search:clans:${name.toLowerCase()}`, ttl.clan, () =>
+    apiGet<{ items?: Clan[] }>(`/clans?name=${encodeURIComponent(name)}&limit=8`)
+  );
+  return result.data.items || [];
+}
+
 export async function checkClashApiHealth() {
   const checkedAt = new Date().toISOString();
   const tokenConfigured = Boolean(process.env.CLASH_ROYALE_API_TOKEN);
@@ -336,37 +412,50 @@ export async function checkClashApiHealth() {
   }
 }
 
-export async function getRankingBundle(): Promise<RankingBundle> {
+export async function getRankingBundle(locationInput = "global"): Promise<RankingBundle> {
+  const locationId = normalizeLocationId(locationInput);
+
   if (shouldUseMocks()) {
     return {
-      players: [mockPlayer],
-      clans: [mockClan],
+      players: attachRankingMovement("mock:players:global", [
+        { ...mockPlayer, rank: 1, previousRank: 2 }
+      ]),
+      clans: attachRankingMovement("mock:clans:global", [{ ...mockClan, rank: 1 }]),
       locations: [
         { id: 57000000, name: "Global" },
         { id: 32000006, name: "Germany", isCountry: true, countryCode: "DE" }
       ],
+      locationId,
+      seasonId: "mock-season",
+      playerRankingSource: "mock",
+      clanRankingSource: "mock",
       meta: {
         source: "mock",
         cache: "none",
         refreshedAt: new Date().toISOString(),
-        limitations: ["Mock rankings are for local UI development only. Production requires a configured API token."]
+        limitations: [
+          "Mock rankings are for local UI development only. Production requires a configured API token."
+        ]
       }
     };
   }
 
-  const [players, clans, locations] = await Promise.allSettled([
-    withCache("rankings:players:global", ttl.rankings, () =>
-      apiGet<{ items?: Player[] }>("/locations/global/rankings/players")
+  const [players, clans, locations, seasons] = await Promise.allSettled([
+    withCache(`rankings:players:${locationId}`, ttl.rankings, () =>
+      apiGet<{ items?: Player[] }>(`/locations/${locationId}/rankings/players?limit=200`)
     ),
-    withCache("rankings:clans:global", ttl.rankings, () =>
-      apiGet<{ items?: Clan[] }>("/locations/global/rankings/clans")
+    withCache(`rankings:clans:${locationId}`, ttl.rankings, () =>
+      apiGet<{ items?: Clan[] }>(`/locations/${locationId}/rankings/clans?limit=200`)
     ),
     withCache("locations:all", ttl.cards, () =>
       apiGet<{ items?: RankingBundle["locations"] }>("/locations")
+    ),
+    withCache("rankings:seasons:global", ttl.rankings, () =>
+      apiGet<{ items?: RankingSeason[] }>("/locations/global/seasons")
     )
   ]);
 
-  const authError = [players, clans, locations]
+  const authError = [players, clans, locations, seasons]
     .filter((result): result is PromiseRejectedResult => result.status === "rejected")
     .map((result) => result.reason)
     .find(
@@ -377,20 +466,60 @@ export async function getRankingBundle(): Promise<RankingBundle> {
   if (authError) throw authError;
 
   const limitations = ["Rankings depend on leaderboard endpoints exposed by the official API."];
-  if (players.status === "rejected") {
-    limitations.push("Global player rankings are unavailable from the API right now.");
+  let playerItems = players.status === "fulfilled" ? players.value.data.items || [] : [];
+  let playerRankingSource: RankingBundle["playerRankingSource"] = "location-current";
+  let seasonId: string | undefined;
+  let seasonRefreshedAt: string | null = null;
+  let seasonCache: "hit" | "miss" | null = null;
+
+  if (!playerItems.length && locationId === "global" && seasons.status === "fulfilled") {
+    seasonId = latestSeasonId(seasons.value.data.items);
+    if (seasonId) {
+      try {
+        const seasonPlayers = await withCache(
+          `rankings:players:global:season:${seasonId}`,
+          ttl.rankings,
+          () =>
+            apiGet<{ items?: Player[] }>(
+              `/locations/global/seasons/${seasonId}/rankings/players?limit=200`
+            )
+        );
+        playerItems = seasonPlayers.data.items || [];
+        seasonRefreshedAt = seasonPlayers.refreshedAt;
+        seasonCache = seasonPlayers.cache;
+        playerRankingSource = "global-season";
+        limitations.push(
+          "Current global player rankings returned no rows; showing latest official global season leaderboard."
+        );
+      } catch {
+        limitations.push("Global season player rankings are unavailable from the API right now.");
+      }
+    }
+  }
+
+  if (players.status === "rejected" && !playerItems.length) {
+    limitations.push(`${locationId} player rankings are unavailable from the API right now.`);
   }
   if (clans.status === "rejected") {
-    limitations.push("Global clan rankings are unavailable from the API right now.");
+    limitations.push(`${locationId} clan rankings are unavailable from the API right now.`);
   }
   if (locations.status === "rejected") {
     limitations.push("Location list is unavailable from the API right now.");
   }
+  limitations.push(
+    "Movement uses API previousRank where present, otherwise the last stored runtime snapshot."
+  );
+
+  const clanItems = clans.status === "fulfilled" ? clans.value.data.items || [] : [];
 
   return {
-    players: players.status === "fulfilled" ? players.value.data.items || [] : [],
-    clans: clans.status === "fulfilled" ? clans.value.data.items || [] : [],
+    players: attachRankingMovement(`players:${locationId}:${seasonId || "current"}`, playerItems),
+    clans: attachRankingMovement(`clans:${locationId}:current`, clanItems),
     locations: locations.status === "fulfilled" ? locations.value.data.items || [] : [],
+    locationId,
+    seasonId,
+    playerRankingSource,
+    clanRankingSource: "location-current",
     meta: {
       source: "official-api",
       cache:
@@ -399,14 +528,17 @@ export async function getRankingBundle(): Promise<RankingBundle> {
         locations.status === "fulfilled" &&
         players.value.cache === "hit" &&
         clans.value.cache === "hit" &&
-        locations.value.cache === "hit"
+        locations.value.cache === "hit" &&
+        (!seasonCache || seasonCache === "hit")
           ? "hit"
           : "miss",
       refreshedAt:
         [
           players.status === "fulfilled" ? players.value.refreshedAt : null,
           clans.status === "fulfilled" ? clans.value.refreshedAt : null,
-          locations.status === "fulfilled" ? locations.value.refreshedAt : null
+          locations.status === "fulfilled" ? locations.value.refreshedAt : null,
+          seasons.status === "fulfilled" ? seasons.value.refreshedAt : null,
+          seasonRefreshedAt
         ]
           .filter(Boolean)
           .sort()

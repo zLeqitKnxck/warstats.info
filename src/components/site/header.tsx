@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { BarChart3, Command, Menu, X } from "lucide-react";
+import { BarChart3, Menu, X } from "lucide-react";
 import { useState } from "react";
 
 import { PlayerSearch } from "@/components/player-search";
@@ -35,10 +35,6 @@ export function Header() {
         <div className="ml-auto hidden min-w-[360px] max-w-xl flex-1 xl:block">
           <PlayerSearch sticky={false} compact />
         </div>
-        <Button variant="secondary" size="sm" className="ml-auto hidden lg:inline-flex xl:ml-0">
-          <Command className="h-4 w-4" />
-          Search
-        </Button>
         <Button
           variant="ghost"
           size="icon"

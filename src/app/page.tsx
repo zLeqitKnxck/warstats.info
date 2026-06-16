@@ -17,33 +17,33 @@ export const metadata: Metadata = {
 const features = [
   {
     icon: ShieldCheck,
-    title: "Clan War / CW Focus",
-    text: "War battles are detected from battlelog types and enriched with derived reliability, impact and participation scores."
+    title: "Recruiting Readiness",
+    text: "Fast player checks for war reliability, activity, deck depth and role fit."
   },
   {
     icon: Users,
-    title: "Clan Analytics",
-    text: "Clan overview, member table, river race standings, contribution ranking and inactive member signals."
+    title: "Clan War Analytics",
+    text: "River race standings, member contribution and participation signals in one dashboard."
   },
   {
     icon: Layers3,
     title: "Deck Intelligence",
-    text: "Recent decks, current deck, archetype heuristics, average elixir, four-card cycle and copy links."
+    text: "Recent decks, archetypes, swap ideas, copy links and no-overlap war deck sets."
   },
   {
     icon: History,
-    title: "Battle History",
-    text: "Filter recent battles by type, result and war status with crowns, opponents and deck cards."
+    title: "Battle Form",
+    text: "Recent battles, crowns, opponents, deck cards and war-relevant result filters."
   },
   {
     icon: DatabaseZap,
-    title: "API Transparency",
-    text: "Every unavailable or derived metric is labeled instead of faked. The token stays server-side."
+    title: "Honest Data",
+    text: "Official, derived, cached and unavailable metrics are labeled clearly."
   },
   {
     icon: BarChart3,
-    title: "SEO-Ready Landing Pages",
-    text: "Clean metadata, sitemap, structured content, FAQ blocks and internal links for long-term growth."
+    title: "Rankings",
+    text: "Player and clan leaderboards with filters, search and snapshot-based movement."
   }
 ];
 
@@ -60,23 +60,27 @@ export default function HomePage() {
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       <HomeHero />
       <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <AdSlot id="home-top-display" label="Top display ad" />
       </section>
       <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <SectionHeader eyebrow="Feature set" title="Built for serious player and clan decisions">
-          <p>
-            The product favors fast lookup, clean comparison and honest data labels. It uses the official API where
-            available and prepares the architecture for historical snapshots once a database is connected.
-          </p>
-        </SectionHeader>
+        <SectionHeader
+          eyebrow="Dashboard focus"
+          title="Built for clan decisions, not generic stat browsing"
+        />
         <div className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {features.map((feature) => {
             const Icon = feature.icon;
             return (
-              <article key={feature.title} className="rounded-lg border border-white/10 bg-white/[0.045] p-5 shadow-panel">
+              <article
+                key={feature.title}
+                className="rounded-lg border border-white/10 bg-white/[0.045] p-5 shadow-panel"
+              >
                 <Icon className="h-6 w-6 text-neon-pink" />
                 <h3 className="mt-4 text-xl font-black text-white">{feature.title}</h3>
                 <p className="mt-2 text-sm leading-6 text-zinc-400">{feature.text}</p>
@@ -88,28 +92,21 @@ export default function HomePage() {
       <section className="border-y border-white/10 bg-white/[0.025]">
         <div className="mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:px-6 lg:grid-cols-[1fr_320px] lg:px-8">
           <div>
-            <SectionHeader eyebrow="Clan war tracker" title="A stronger CW dashboard starts with honest coverage">
-              <p>
-                The official API exposes player profile data, recent battlelogs, clan profile data, current river
-                race, river race log and rankings. Individual long-term war history is not complete unless the app
-                starts saving snapshots after launch. This site is designed around that boundary.
-              </p>
-            </SectionHeader>
+            <SectionHeader
+              eyebrow="Quick scout"
+              title="Check a recruit while the roster decision is still fresh"
+            />
             <div className="mt-8">
               <PlayerSearch sticky />
             </div>
           </div>
-          <AdSlot id="home-sidebar" variant="sidebar" label="Desktop sidebar ad" className="hidden lg:flex" />
+          <AdSlot
+            id="home-sidebar"
+            variant="sidebar"
+            label="Desktop sidebar ad"
+            className="hidden lg:flex"
+          />
         </div>
-      </section>
-      <section className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
-        <SectionHeader eyebrow="SEO content" title="Player stats, deck stats and clan war stats without shortcuts">
-          <p>
-            Use WarStats to inspect public player performance, understand recent decks and compare clan war
-            contribution using white-hat, indexable pages. No cloaking, scraped private data, fake leaderboards or
-            hidden text are used. Pages are rendered with semantic HTML, canonical URLs and structured internal links.
-          </p>
-        </SectionHeader>
       </section>
     </>
   );

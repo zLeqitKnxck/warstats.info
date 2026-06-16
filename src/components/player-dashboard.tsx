@@ -31,6 +31,7 @@ import { MetricCard } from "@/components/metric-card";
 import { Panel } from "@/components/ui/panel";
 import { buildClanAnalytics } from "@/lib/analytics/clan";
 import type { PlayerAnalytics } from "@/lib/analytics/player";
+import { getCardLevelLabel } from "@/lib/clash/cards";
 import type { BattleLogEntry, ClanBundle, Player, PlayerBundle } from "@/lib/clash/types";
 import { displayTag } from "@/lib/clash/tags";
 import { formatNumber, formatPercent, scoreLabel } from "@/lib/utils";
@@ -86,11 +87,15 @@ export function PlayerDashboard({
       </div>
 
       <div className="mt-6">
-        {active === "overview" ? <OverviewTab player={player} analytics={analytics} battlelog={battlelog} /> : null}
+        {active === "overview" ? (
+          <OverviewTab player={player} analytics={analytics} battlelog={battlelog} />
+        ) : null}
         {active === "war" ? <WarTab analytics={analytics} /> : null}
         {active === "history" ? <BattleHistory battles={battlelog} /> : null}
         {active === "decks" ? <DecksTab analytics={analytics} /> : null}
-        {active === "builder" ? <BuilderTab analytics={analytics} player={player} /> : null}
+        {active === "builder" ? (
+          <BuilderTab analytics={analytics} player={player} catalogCards={bundle.cards} />
+        ) : null}
         {active === "cards" ? <CardsTab player={player} /> : null}
         {active === "badges" ? <EnhancedBadgesTab player={player} /> : null}
         {active === "clan" ? <ClanTab player={player} /> : null}
@@ -122,7 +127,9 @@ function PlayerHero({ player, metaSource }: { player: Player; metaSource: string
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-neon-pink">
               {metaSource === "mock" ? "Demo dashboard" : "Live player dashboard"}
             </p>
-            <h1 className="mt-3 text-balance text-4xl font-black text-white sm:text-6xl">{player.name}</h1>
+            <h1 className="mt-3 text-balance text-4xl font-black text-white sm:text-6xl">
+              {player.name}
+            </h1>
             <p className="mt-3 text-lg font-semibold text-zinc-300">
               {displayTag(player.tag)} · {player.arena?.name || "Arena not available"}
             </p>
@@ -157,7 +164,11 @@ function OverviewTab({
   return (
     <div className="grid gap-6">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricCard label="Trophies" value={formatNumber(player.trophies)} icon={<Trophy className="h-5 w-5" />} />
+        <MetricCard
+          label="Trophies"
+          value={formatNumber(player.trophies)}
+          icon={<Trophy className="h-5 w-5" />}
+        />
         <MetricCard
           label="Best Trophies"
           value={formatNumber(player.bestTrophies)}
@@ -184,7 +195,9 @@ function OverviewTab({
           <div className="flex items-center justify-between gap-4">
             <div>
               <h2 className="text-xl font-black text-white">Recent Battle Trend</h2>
-              <p className="mt-1 text-sm text-zinc-400">Last API battlelog entries, crowns vs opponent crowns.</p>
+              <p className="mt-1 text-sm text-zinc-400">
+                Last API battlelog entries, crowns vs opponent crowns.
+              </p>
             </div>
             <BarChart3 className="h-5 w-5 text-neon-pink" />
           </div>
@@ -203,8 +216,16 @@ function OverviewTab({
         </Panel>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricCard label="Challenge Cards" value={formatNumber(player.challengeCardsWon)} tone="neutral" />
-        <MetricCard label="Tournament Cards" value={formatNumber(player.tournamentCardsWon)} tone="neutral" />
+        <MetricCard
+          label="Challenge Cards"
+          value={formatNumber(player.challengeCardsWon)}
+          tone="neutral"
+        />
+        <MetricCard
+          label="Tournament Cards"
+          value={formatNumber(player.tournamentCardsWon)}
+          tone="neutral"
+        />
         <MetricCard label="Donations" value={formatNumber(player.donations)} tone="neutral" />
         <MetricCard label="Battlelog Rows" value={battlelog.length} tone="neutral" />
       </div>
@@ -251,13 +272,19 @@ function WarTab({ analytics }: { analytics: PlayerAnalytics }) {
       <div className="grid gap-6 xl:grid-cols-[0.9fr_1.1fr]">
         <Panel className="p-5">
           <h2 className="text-xl font-black text-white">Derived CW Scores</h2>
-          <p className="mt-1 text-sm text-zinc-400">Transparent, non-official calculations from public API fields.</p>
+          <p className="mt-1 text-sm text-zinc-400">
+            Transparent, non-official calculations from public API fields.
+          </p>
           <ScoreBarChart data={data} />
         </Panel>
         <Panel className="p-5">
           <h2 className="text-xl font-black text-white">War Data Availability</h2>
           <div className="mt-4 grid gap-3">
-            <Availability label="War battles" value={`${analytics.war.battles} detected`} status="available" />
+            <Availability
+              label="War battles"
+              value={`${analytics.war.battles} detected`}
+              status="available"
+            />
             <Availability
               label="Duel winrate"
               value={
@@ -276,11 +303,21 @@ function WarTab({ analytics }: { analytics: PlayerAnalytics }) {
               }
               status={analytics.war.boatWinrate === null ? "limited" : "available"}
             />
-            <Availability label="Fame / repair points" value="Use clan river race endpoints" status="limited" />
-            <Availability label="Opponent level quality" value="Not fully exposed by official API" status="missing" />
+            <Availability
+              label="Fame / repair points"
+              value="Use clan river race endpoints"
+              status="limited"
+            />
+            <Availability
+              label="Opponent level quality"
+              value="Not fully exposed by official API"
+              status="missing"
+            />
           </div>
           <div className="mt-5 rounded-lg border border-white/10 bg-white/[0.04] p-4">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">Recent War Form</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">
+              Recent War Form
+            </p>
             <p className="mt-2 text-2xl font-black text-white">{analytics.war.recentWarForm}</p>
           </div>
         </Panel>
@@ -315,16 +352,34 @@ function DecksTab({ analytics }: { analytics: PlayerAnalytics }) {
   return (
     <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
       {analytics.decks.map((deck, index) => (
-        <DeckCard key={deck.key} deck={deck} title={index === 0 ? "Current / recent deck" : undefined} />
+        <DeckCard
+          key={deck.key}
+          deck={deck}
+          title={index === 0 ? "Current / recent deck" : undefined}
+        />
       ))}
-      {!analytics.decks.length ? <EmptyState text="No deck data is available from the battlelog." /> : null}
+      {!analytics.decks.length ? (
+        <EmptyState text="No deck data is available from the battlelog." />
+      ) : null}
     </div>
   );
 }
 
-function BuilderTab({ analytics, player }: { analytics: PlayerAnalytics; player: Player }) {
-  const builderCards = [...(player.cards || []), ...(player.currentDeck || []), ...analytics.decks.flatMap((deck) => deck.cards)];
-  return <AiDeckBuilder cards={builderCards} />;
+function BuilderTab({
+  analytics,
+  player,
+  catalogCards
+}: {
+  analytics: PlayerAnalytics;
+  player: Player;
+  catalogCards: PlayerBundle["cards"];
+}) {
+  const builderCards = [
+    ...(player.cards || []),
+    ...(player.currentDeck || []),
+    ...analytics.decks.flatMap((deck) => deck.cards)
+  ];
+  return <AiDeckBuilder cards={builderCards} catalogCards={catalogCards} />;
 }
 
 function CardsTab({ player }: { player: Player }) {
@@ -339,12 +394,14 @@ function CardsTab({ player }: { player: Player }) {
           <div>
             <p className="mt-3 text-base font-black text-white">{card.name}</p>
             <p className="text-sm text-zinc-400">
-              Level {card.level || "N/A"} · {card.rarity || "unknown"}
+              Level {getCardLevelLabel(card)} - {card.rarity || "unknown"}
             </p>
           </div>
         </div>
       ))}
-      {!(player.cards || []).length ? <EmptyState text="Card collection is not available." /> : null}
+      {!(player.cards || []).length ? (
+        <EmptyState text="Card collection is not available." />
+      ) : null}
     </div>
   );
 }
@@ -355,7 +412,12 @@ function EnhancedBadgesTab({ player }: { player: Player }) {
   return (
     <div className="grid gap-6">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricCard label="Badges" value={badges.length} tone="pink" icon={<BadgeCheck className="h-5 w-5" />} />
+        <MetricCard
+          label="Badges"
+          value={badges.length}
+          tone="pink"
+          icon={<BadgeCheck className="h-5 w-5" />}
+        />
         <MetricCard
           label="Badge Levels"
           value={badges.reduce((sum, badge) => sum + (badge.level || 0), 0)}
@@ -370,7 +432,11 @@ function EnhancedBadgesTab({ player }: { player: Player }) {
         />
         <MetricCard
           label="Completed"
-          value={achievements.filter((achievement) => achievement.target && achievement.value === achievement.target).length}
+          value={
+            achievements.filter(
+              (achievement) => achievement.target && achievement.value === achievement.target
+            ).length
+          }
           tone="lime"
           icon={<Target className="h-5 w-5" />}
         />
@@ -381,13 +447,22 @@ function EnhancedBadgesTab({ player }: { player: Player }) {
           <h2 className="text-xl font-black text-white">Badge Progress</h2>
           <div className="mt-4 grid gap-3">
             {badges.map((badge, index) => {
-              const progress = badge.target ? Math.min(((badge.progress || 0) / badge.target) * 100, 100) : 0;
+              const progress = badge.target
+                ? Math.min(((badge.progress || 0) / badge.target) * 100, 100)
+                : 0;
               return (
-                <div key={badge.name} className="rounded-lg border border-white/10 bg-white/[0.04] p-4">
+                <div
+                  key={badge.name}
+                  className="rounded-lg border border-white/10 bg-white/[0.04] p-4"
+                >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3">
                       <span className="grid h-11 w-11 place-items-center rounded-lg border border-neon-pink/25 bg-neon-pink/10 text-neon-pink">
-                        {index % 2 === 0 ? <BadgeCheck className="h-5 w-5" /> : <Award className="h-5 w-5" />}
+                        {index % 2 === 0 ? (
+                          <BadgeCheck className="h-5 w-5" />
+                        ) : (
+                          <Award className="h-5 w-5" />
+                        )}
                       </span>
                       <div>
                         <p className="font-black text-white">{badge.name}</p>
@@ -399,15 +474,21 @@ function EnhancedBadgesTab({ player }: { player: Player }) {
                     </span>
                   </div>
                   <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/[0.06]">
-                    <div className="h-full rounded-full bg-neon-pink" style={{ width: `${progress}%` }} />
+                    <div
+                      className="h-full rounded-full bg-neon-pink"
+                      style={{ width: `${progress}%` }}
+                    />
                   </div>
                   <p className="mt-2 text-xs text-zinc-500">
-                    {formatNumber(badge.progress || 0)} / {badge.target ? formatNumber(badge.target) : "unknown"}
+                    {formatNumber(badge.progress || 0)} /{" "}
+                    {badge.target ? formatNumber(badge.target) : "unknown"}
                   </p>
                 </div>
               );
             })}
-            {!badges.length ? <EmptyState text="Badge data is not available from the API." /> : null}
+            {!badges.length ? (
+              <EmptyState text="Badge data is not available from the API." />
+            ) : null}
           </div>
         </Panel>
 
@@ -415,22 +496,34 @@ function EnhancedBadgesTab({ player }: { player: Player }) {
           <h2 className="text-xl font-black text-white">Achievements</h2>
           <div className="mt-4 grid gap-3">
             {achievements.map((achievement) => {
-              const progress = achievement.target ? Math.min(((achievement.value || 0) / achievement.target) * 100, 100) : 0;
+              const progress = achievement.target
+                ? Math.min(((achievement.value || 0) / achievement.target) * 100, 100)
+                : 0;
               return (
-                <div key={achievement.name} className="rounded-lg border border-white/10 bg-white/[0.04] p-4">
+                <div
+                  key={achievement.name}
+                  className="rounded-lg border border-white/10 bg-white/[0.04] p-4"
+                >
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <p className="font-black text-white">{achievement.name}</p>
-                      <p className="mt-1 text-sm text-zinc-400">{achievement.info || "Official achievement progress"}</p>
+                      <p className="mt-1 text-sm text-zinc-400">
+                        {achievement.info || "Official achievement progress"}
+                      </p>
                     </div>
                     <div className="flex gap-1 text-neon-amber">
-                      {Array.from({ length: Math.max(achievement.stars || 0, 1) }).map((_, index) => (
-                        <Star key={index} className="h-4 w-4 fill-current" />
-                      ))}
+                      {Array.from({ length: Math.max(achievement.stars || 0, 1) }).map(
+                        (_, index) => (
+                          <Star key={index} className="h-4 w-4 fill-current" />
+                        )
+                      )}
                     </div>
                   </div>
                   <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/[0.06]">
-                    <div className="h-full rounded-full bg-neon-cyan" style={{ width: `${progress}%` }} />
+                    <div
+                      className="h-full rounded-full bg-neon-cyan"
+                      style={{ width: `${progress}%` }}
+                    />
                   </div>
                   <p className="mt-2 text-xs text-zinc-500">
                     {formatNumber(achievement.value || 0)} / {formatNumber(achievement.target || 0)}
@@ -438,7 +531,9 @@ function EnhancedBadgesTab({ player }: { player: Player }) {
                 </div>
               );
             })}
-            {!achievements.length ? <EmptyState text="Achievement data is not available from the API." /> : null}
+            {!achievements.length ? (
+              <EmptyState text="Achievement data is not available from the API." />
+            ) : null}
           </div>
         </Panel>
       </div>
@@ -502,7 +597,8 @@ function ClanTab({ player }: { player: Player }) {
         if (active) setBundle(payload);
       })
       .catch((caught) => {
-        if (active) setError(caught instanceof Error ? caught.message : "Clan war data is unavailable.");
+        if (active)
+          setError(caught instanceof Error ? caught.message : "Clan war data is unavailable.");
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -512,9 +608,12 @@ function ClanTab({ player }: { player: Player }) {
     };
   }, [clanTag]);
 
-  if (!player.clan) return <EmptyState text="The player is not in a clan, or clan data is not exposed." />;
+  if (!player.clan)
+    return <EmptyState text="The player is not in a clan, or clan data is not exposed." />;
 
-  const analytics = bundle ? buildClanAnalytics(bundle.clan, bundle.currentRiverRace, bundle.riverRaceLog) : null;
+  const analytics = bundle
+    ? buildClanAnalytics(bundle.clan, bundle.currentRiverRace, bundle.riverRaceLog)
+    : null;
   const current = analytics?.current;
 
   return (
@@ -522,10 +621,13 @@ function ClanTab({ player }: { player: Player }) {
       <Panel className="p-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-neon-cyan">Clan War data</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-neon-cyan">
+              Clan War data
+            </p>
             <h2 className="mt-2 text-2xl font-black text-white">{player.clan.name}</h2>
             <p className="mt-1 text-sm text-zinc-400">
-              {player.name} is currently listed in this clan. War data below comes from the clan river-race endpoints.
+              {player.name} is currently listed in this clan. War data below comes from the clan
+              river-race endpoints.
             </p>
           </div>
           <a
@@ -547,9 +649,21 @@ function ClanTab({ player }: { player: Player }) {
       {analytics ? (
         <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <MetricCard label="Current Fame" value={formatNumber(analytics.totalFame)} tone="pink" />
-            <MetricCard label="Repair Points" value={formatNumber(analytics.totalRepair)} tone="cyan" />
-            <MetricCard label="Participation" value={formatPercent(analytics.participationRate, 0)} tone="lime" />
+            <MetricCard
+              label="Current Fame"
+              value={formatNumber(analytics.totalFame)}
+              tone="pink"
+            />
+            <MetricCard
+              label="Repair Points"
+              value={formatNumber(analytics.totalRepair)}
+              tone="cyan"
+            />
+            <MetricCard
+              label="Participation"
+              value={formatPercent(analytics.participationRate, 0)}
+              tone="lime"
+            />
             <MetricCard label="Race Rank" value={current?.rank || "N/A"} tone="amber" />
           </div>
 
@@ -557,9 +671,21 @@ function ClanTab({ player }: { player: Player }) {
             <Panel className="p-5">
               <h3 className="text-xl font-black text-white">Current Clan War</h3>
               <div className="mt-4 grid gap-3">
-                <Availability label="Participants" value={`${analytics.participants.length} visible`} status={analytics.participants.length ? "available" : "limited"} />
-                <Availability label="War trophies" value={formatNumber(bundle?.clan.clanWarTrophies)} status="available" />
-                <Availability label="Current river race" value={current ? "Available" : "Not exposed"} status={current ? "available" : "limited"} />
+                <Availability
+                  label="Participants"
+                  value={`${analytics.participants.length} visible`}
+                  status={analytics.participants.length ? "available" : "limited"}
+                />
+                <Availability
+                  label="War trophies"
+                  value={formatNumber(bundle?.clan.clanWarTrophies)}
+                  status="available"
+                />
+                <Availability
+                  label="Current river race"
+                  value={current ? "Available" : "Not exposed"}
+                  status={current ? "available" : "limited"}
+                />
               </div>
             </Panel>
 
@@ -573,7 +699,9 @@ function ClanTab({ player }: { player: Player }) {
                   >
                     <span className="font-black text-neon-pink">#{index + 1}</span>
                     <span className="min-w-0">
-                      <span className="block truncate font-black text-white">{participant.name || participant.tag || "Unknown"}</span>
+                      <span className="block truncate font-black text-white">
+                        {participant.name || participant.tag || "Unknown"}
+                      </span>
                       <span className="text-xs text-zinc-500">
                         {participant.decksUsed || 0} decks - {participant.decksUsedToday || 0} today
                       </span>
@@ -614,11 +742,17 @@ function Availability({
   return (
     <div className="flex items-center justify-between gap-4 rounded-lg border border-white/10 bg-white/[0.04] p-3">
       <p className="font-semibold text-white">{label}</p>
-      <span className={`rounded-md px-2 py-1 text-right text-xs font-black ${colors[status]}`}>{value}</span>
+      <span className={`rounded-md px-2 py-1 text-right text-xs font-black ${colors[status]}`}>
+        {value}
+      </span>
     </div>
   );
 }
 
 function EmptyState({ text }: { text: string }) {
-  return <div className="rounded-lg border border-white/10 bg-white/[0.04] p-6 text-center text-zinc-400">{text}</div>;
+  return (
+    <div className="rounded-lg border border-white/10 bg-white/[0.04] p-6 text-center text-zinc-400">
+      {text}
+    </div>
+  );
 }

@@ -14,11 +14,14 @@ export type ClashCard = {
   id: number;
   name: string;
   level?: number;
+  displayLevel?: number;
   maxLevel?: number;
   count?: number;
   rarity?: string;
   elixirCost?: number;
   iconUrls?: ClashImage;
+  evolutionLevel?: number;
+  starLevel?: number;
 };
 
 export type ClashClanSummary = {
@@ -51,6 +54,9 @@ export type PlayerAchievement = {
 export type Player = {
   tag: string;
   name: string;
+  rank?: number;
+  previousRank?: number;
+  rankingMovement?: RankingMovement;
   expLevel?: number;
   trophies?: number;
   bestTrophies?: number;
@@ -68,6 +74,7 @@ export type Player = {
   arena?: ClashArena;
   clan?: ClashClanSummary;
   currentDeck?: ClashCard[];
+  currentDeckSupportCards?: ClashCard[];
   currentFavouriteCard?: ClashCard;
   cards?: ClashCard[];
   badges?: PlayerBadge[];
@@ -112,6 +119,9 @@ export type ClanMember = {
 export type Clan = {
   tag: string;
   name: string;
+  rank?: number;
+  previousRank?: number;
+  rankingMovement?: RankingMovement;
   type?: string;
   description?: string;
   badgeId?: number;
@@ -176,9 +186,21 @@ export type ClanBundle = {
   meta: ApiMeta;
 };
 
+export type RankingMovement = {
+  rank: number;
+  previousRank?: number | null;
+  delta?: number | null;
+  direction: "up" | "down" | "same" | "new";
+  source: "api" | "snapshot" | "none";
+};
+
 export type RankingBundle = {
   players: Player[];
   clans: Clan[];
   locations: Array<{ id: number; name: string; isCountry?: boolean; countryCode?: string }>;
+  locationId: string;
+  seasonId?: string;
+  playerRankingSource: "location-current" | "global-season" | "mock";
+  clanRankingSource: "location-current" | "mock";
   meta: ApiMeta;
 };
